@@ -13,12 +13,14 @@ const WInfo WEAPON[WTYPES] = {
   {"Howitzer", 290, 4.5f, 55, 36, 1, .8f, .6f, 1.3f, 0, BASIC, 1.5f},
   {"Torpedoes", 200, 8, 230, 0, 0, 0, 1, .4f, 0, EXPLO, 1},
   {"Flak", 260, .4f, 9, 0, .5f, .15f, .05f, .05f, 1, NOMAT, 0},
-  {"Bombs", 40, .3f, 130, 52, 1, 1, 1.1f, 1.5f, 0, EXPLO, 2}};
+  {"Bombs", 40, .3f, 130, 52, 1, 1, 1.1f, 1.5f, 0, EXPLO, 2},
+  {"Long rifle", 250, 3.6f, 36, 0, 1, .08f, .01f, .04f, 0, NOMAT, 0}};
+const char* RANK[6] = {"", "Lieutenant", "Captain", "Major", "Colonel", "General"}; const float RANK_AT[6] = {0, 0, 500, 1500, 3500, 7000}; const char* RANK_GIVES[6] = {"", "", "hits 12% harder", "takes 12% less damage", "moves 12% faster and uses fewer supplies", "heals between fights"};
 // name, text, move, {cost}, population, seconds, hp, men, speed, sight, {weapons}, hold, seats, tech, fuel a tile, turn
 const UInfo UNIT[UTYPES] = {
   {"Rifle squad", "Holds ground and takes towns. Five men.", FOOT, {30}, 5, 14, 100, 5, 26, 8, {RIFLE}, 0, 0, T_NONE, 0, 9},
   {"Builders", "Lay roads and track, and put up buildings.", FOOT, {25}, 2, 10, 45, 2, 31, 6, {}, 0, 0, T_NONE, 0, 9},
-  {"Field engineers", "Clear mines, set up emplacements and lay roads from their own large store.", FOOT, {60}, 3, 20, 80, 3, 29, 8, {RIFLE}, 150, 0, T_WORKS, 0, 9},
+  {"Field engineers", "Carry 150 resources of their own to build with. Clear mines, and can lay a road behind them.", FOOT, {60}, 3, 20, 80, 3, 29, 8, {RIFLE}, 150, 0, T_WORKS, 0, 9},
   {"Commandos", "Few and very dear. Rocket launcher with four rockets, C4 and strong rifles. Hard to spot.", FOOT, {160, 0, 40, 30, 10}, 4, 55, 340, 4, 37, 11, {MG, ROCKET}, 0, 0, T_BARRACKS, 0, 9},
   {"Heavies", "Rocket teams that break tanks, and ships that come close to shore.", FOOT, {55, 0, 0, 15}, 4, 26, 110, 4, 22, 8, {ROCKET, RIFLE}, 0, 0, T_ARTY, 0, 9},
   {"Convoy", "Three trucks that carry goods by themselves.", WHEEL, {35}, 0, 12, 90, 3, 50, 5, {}, 60, 1, T_NONE, 0, 5},
@@ -32,18 +34,22 @@ const UInfo UNIT[UTYPES] = {
   {"Cargo ship", "Hauls goods between harbours by itself.", SAIL, {110}, 0, 40, 340, 1, 70, 9, {MG}, 700, 0, T_SEA, 0, .75f},
   {"Tanker", "Hauls fuel between harbours, and refuels warships at sea.", SAIL, {110}, 0, 40, 300, 1, 68, 9, {MG}, 600, 0, T_SEA, 0, .65f},
   {"Transport", "Four squads or two vehicles, straight on to a beach.", SAIL, {90, 10}, 0, 30, 420, 1, 80, 9, {MG}, 0, 4, T_SEA, 0, .85f},
-  {"Gunboat", "Small and quick, with machine guns and light cannon.", SAIL, {90, 20, 10}, 2, 32, 260, 1, 112, 12, {CANNON, MG}, 0, 0, T_SEA, .02f, 1.7f},
+  {"Sea gunship", "Small and quick, with machine guns and light cannon.", SAIL, {90, 20, 10}, 2, 32, 260, 1, 112, 12, {CANNON, MG}, 0, 0, T_SEA, .02f, 1.7f},
   {"Destroyer", "Light cannon, torpedoes and flak. Hunts submarines.", SAIL, {160, 30, 60}, 5, 55, 520, 1, 100, 14, {CANNON, TORPEDO, MG, FLAK}, 0, 0, T_DESTROYER, .04f, 1.25f},
-  {"Submarine", "Unseen until it fires its torpedoes.", SAIL, {130, 30, 60, 20}, 4, 60, 280, 1, 66, 11, {TORPEDO, MG}, 0, 0, T_SUB, .03f, .95f},
+  {"Submarine", "Unseen until it fires. Torpedoes, and missiles that use up nearly half its supply.", SAIL, {130, 30, 60, 20}, 4, 60, 280, 1, 66, 11, {TORPEDO, MG}, 0, 0, T_SUB, .03f, .95f},
   {"Battleship", "Heavy cannon that reach far inland.", SAIL, {340, 60, 200, 60}, 12, 130, 1700, 1, 54, 14, {BIGGUN, CANNON, MG, FLAK}, 0, 0, T_BATTLE, .1f, .42f},
   {"Aircraft carrier", "Carries three planes, and refuels and repairs them from its own fuel.", SAIL, {300, 80, 260, 0, 40}, 12, 150, 1300, 1, 56, 14, {FLAK, MG}, 400, 3, T_FLATTOP, .1f, .4f},
   {"Fighter", "Takes off by itself against planes and troops near its field.", FLY, {60, 10, 20}, 1, 26, 70, 1, 165, 14, {MG}, 0, 0, T_AIR, .012f, 2.6f},
   {"Bomber", "Bombs a place you choose. Each raid takes explosive.", FLY, {90, 15, 40}, 3, 40, 170, 1, 92, 12, {BOMB}, 0, 0, T_BOMBER, .03f, 1.15f},
   {"Cargo plane", "Flies goods between airfields, and drops squads or a light tank.", FLY, {70, 10, 20}, 2, 32, 130, 1, 100, 11, {}, 180, 3, T_AIR, .02f, 1.3f},
   {"Scout plane", "Flies very far to see what the enemy has. One light gun.", FLY, {45, 8, 10}, 1, 20, 50, 1, 140, 22, {RIFLE}, 0, 0, T_AIR, .004f, 2.2f},
-  {"Helicopter", "Fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 30, 0, 10}, 1, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
+  {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 30, 0, 10}, 1, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
   {"Short drone", "Slow and dear, but hits exactly what it is sent at.", FLY, {25, 5, 0, 15, 12}, 0, 14, 30, 1, 74, 8, {}, 0, 0, T_DRONE, 0, 2.4f},
-  {"Long drone", "The same over a very long way.", FLY, {45, 15, 10, 30, 25}, 0, 26, 50, 1, 86, 8, {}, 0, 0, T_DRONE, 0, 1.6f}};
+  {"Long drone", "The same over a very long way.", FLY, {45, 15, 10, 30, 25}, 0, 26, 50, 1, 86, 8, {}, 0, 0, T_DRONE, 0, 1.6f},
+  {"Demolition team", "Blows up buildings, roads and track with charges. Right-click what should go.", FOOT, {70, 0, 0, 25}, 3, 28, 95, 3, 27, 8, {RIFLE}, 0, 0, T_EXPLO, 0, 9},
+  {"Support squad", "Medics. Squads close by heal, shoot 10% better and use fewer supplies.", FOOT, {60}, 3, 24, 85, 3, 28, 8, {RIFLE}, 0, 0, T_BARRACKS, 0, 9},
+  {"Snipers", "Two men with long rifles. Far reach against troops, and hard to spot.", FOOT, {75, 0, 10}, 2, 30, 55, 2, 28, 15, {SNIPE}, 0, 0, T_BARRACKS, 0, 9},
+  {"Commander", "Leads a regiment and learns as it fights. Cannot fall while any of it stands.", FOOT, {}, 0, 0, 120, 1, 36, 10, {RIFLE}, 0, 0, T_NONE, 0, 9}};
 // name, text, w, h, {cost}, hp, seconds to build, stores {basic, fuel, refined, explosive, smart}, tech, slots
 const BInfo BUILD[BTYPES] = {
   {"House", "People live here. Houses close together become a town, and ten or more a city.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
@@ -60,7 +66,7 @@ const BInfo BUILD[BTYPES] = {
   {"Airstrip", "One plane, and somewhere for cargo planes to land.", 9, 2, {60}, 500, 14, {240, 120, 80, 120, 60}, T_AIR, 1},
   {"Airfield", "Four planes.", 12, 4, {130}, 900, 24, {300, 260, 120, 240, 80}, T_AIR, 4},
   {"Airbase", "Eight planes, and two can take off at once.", 14, 7, {260, 0, 60}, 1600, 40, {500, 600, 260, 500, 160}, T_AIRBASE, 8},
-  {"Helipad", "Two helicopters.", 4, 4, {70, 0, 10}, 420, 14, {80, 160, 60, 60, 40}, T_HELI, 2},
+  {"Helipad", "Two air gunships.", 4, 4, {70, 0, 10}, 420, 14, {80, 160, 60, 60, 40}, T_HELI, 2},
   {"Drone hub", "Builds and launches short and long range drones.", 5, 4, {180, 0, 40, 0, 60}, 700, 34, {200, 160, 80, 200, 200}, T_DRONE, 0},
   {"Harbour", "Two ships at a time can load here.", 5, 4, {110}, 1200, 24, {600, 300, 240, 240, 160}, T_SEA, 2},
   {"Port", "Six ships at a time can load here.", 9, 5, {320, 0, 60}, 2600, 50, {2000, 900, 800, 800, 500}, T_PORT, 6},
@@ -77,7 +83,7 @@ const BInfo BUILD[BTYPES] = {
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
   {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub and fuel silo", 0, 1, 160, {T_RAIL}},
-  {"Barracks", "Barracks and commandos", 1, 0, 50, {}}, {"Cities", "Towns may grow into cities", 1, 1, 130, {T_BARRACKS}},
+  {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"Cities", "Towns may grow into cities", 1, 1, 130, {T_BARRACKS}},
   {"Field works", "Forward bases, trenches, bunkers, field engineers", 2, 0, 40, {}}, {"Artillery", "Field guns and heavies", 2, 1, 80, {T_WORKS}}, {"Armour", "Light tanks and troop carriers", 1, 2, 110, {T_REFINED}}, {"Tanks", "Heavier tanks", 1, 3, 150, {T_ARMOUR}}, {"Mines", "Land mines and sea mines", 2, 2, 60, {T_WORKS}},
   {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},
   {"Flight", "Airfields, fighters, cargo planes and scouts", 4, 0, 80, {}}, {"Bombers", "Bombers", 4, 1, 120, {T_AIR, T_EXPLO}}, {"Airbases", "Eight planes in one place", 4, 2, 190, {T_BOMBER}}, {"Helicopters", "Helicopters and helipads", 4, 3, 210, {T_ERA2, T_BOMBER}}, {"Drones", "Drone hub", 4, 4, 320, {T_ERA3, T_SMART}},

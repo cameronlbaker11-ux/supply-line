@@ -9,7 +9,7 @@ static float off(float a, float b) { return fabsf(remainderf(b - a, 6.28318f)); 
 static bool product(const Bld& q, int m) { return (q.type == WELL && m == CRUDE) || (q.type == MINE && m > CRUDE) || (q.type == REFINERY && m == FUEL) || (q.type == FACTORY && q.recipe && m == (q.recipe == 1 ? REFINED : q.recipe == 2 ? EXPLO : SMART)); }
 static float level(const Bld& q, int m, bool to) { // how full it counts as; goods run from the full to the empty
   if (q.cap[m] <= 0) return to ? 9 : -9; if (product(q, m)) return to ? 9 : 2; float f = (q.has[m] + q.due[m]) / q.cap[m]; if (q.type == WELL || q.type == MINE) return to ? 9 : 2; if (q.type == REFINERY) return to ? f - 1 : -9; if (q.type == FACTORY) { if (m > CRUDE) return to ? (q.recipe == m - ORE_ + 1 ? f - 1 : 9) : (q.recipe == m - ORE_ + 1 ? -9 : 2); return to ? (q.recipe ? 9 : f - .4f) : (q.recipe ? 1 : -9); }
-  if (m >= CRUDE) return q.type == STATION || q.type == HUB || hasQuay(q.type) ? (to ? f + .5f : f + .75f) : to ? 9 : 1.6f; if (hallOf(q)) return m == BASIC ? f + .3f : f; if (q.type == FUELSILO) return f + .1f; if (!isBase(q.type)) return to ? f - .7f : -9; return f;
+  if (m >= CRUDE) return q.type == STATION || q.type == HUB || hasQuay(q.type) ? (to ? f + .5f : f + .75f) : to ? 9 : 1.6f; if (hallOf(q)) return m == BASIC ? f + .3f : f; if (q.type == FUELSILO) return f + .1f; if (!isBase(q.type)) return to ? f - .7f : -9; return q.hold ? f - .6f : f; // hold: to be filled before the others
 }
 struct Haul { int from = 0, to = 0; Goods load{}; float v = 0; };
 static Haul findHaul(Sim& S, const std::vector<Bld*>& L, float hold, float x, float y, bool mix, bool tank, bool any) {

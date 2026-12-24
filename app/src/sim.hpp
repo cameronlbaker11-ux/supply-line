@@ -7,23 +7,23 @@
 #include <vector>
 #include "world.hpp"
 constexpr float DT = .05f;
-constexpr bool SUB_MISSILES = false; // for the second release
+constexpr bool SUB_MISSILES = true;
 // ---- goods ----
 enum Mat : u8 { BASIC, FUEL, REFINED, EXPLO, SMART, CRUDE, ORE_, NITRE_, RARE_, MATS, NOMAT = 255 }; // the last four are dug up, and made into the ones before them
 extern const char* MATNAME[MATS];
 typedef std::array<float, MATS> Goods;
 struct Cost { short basic = 0, fuel = 0, refined = 0, explo = 0, smart = 0; };
 // ---- units ----
-enum UT : u8 { RIFLES, BUILDER, SAPPER, COMMANDO, HEAVY, TRUCK, TANKER, GUN, CARRIER, LTANK, TANK, FLAKCAR, TRAIN, CARGO, OILER, TRANSPORT, GUNBOAT, DESTROYER, SUB, BATTLE, FLATTOP, FIGHTER, BOMBER, LIFTER, SCOUT, HELI, DRONE1, DRONE2, UTYPES };
+enum UT : u8 { RIFLES, BUILDER, SAPPER, COMMANDO, HEAVY, TRUCK, TANKER, GUN, CARRIER, LTANK, TANK, FLAKCAR, TRAIN, CARGO, OILER, TRANSPORT, GUNBOAT, DESTROYER, SUB, BATTLE, FLATTOP, FIGHTER, BOMBER, LIFTER, SCOUT, HELI, DRONE1, DRONE2, DEMO, SUPPORT, SNIPER, COMMANDER, UTYPES };
 enum Move : u8 { FOOT, WHEEL, TRACK, RAILS, SAIL, FLY };
-enum Weapon : u8 { NOGUN, RIFLE, MG, ROCKET, CANNON, BIGGUN, HOWITZER, TORPEDO, FLAK, BOMB, WTYPES };
+enum Weapon : u8 { NOGUN, RIFLE, MG, ROCKET, CANNON, BIGGUN, HOWITZER, TORPEDO, FLAK, BOMB, SNIPE, WTYPES };
 struct WInfo { const char* name; float range, every, dmg, splash; float man, car, ship, wall, air; Mat eats; float ate; }; // man, car, ship, wall, air: how much of its damage tells on each
 extern const WInfo WEAPON[WTYPES];
 struct UInfo { const char* name; const char* text; Move move; Cost cost; short pop; float time; float hp; u8 men; float speed, sight; Weapon guns[4]; float hold; u8 seats, tech; float mile; float turn; }; // hold: goods it carries; seats: squads; mile: fuel burnt a tile
 extern const UInfo UNIT[UTYPES];
 inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int t) { return UNIT[t].move == FLY; } inline bool isFoot(int t) { return UNIT[t].move == FOOT; } inline bool isCar(int t) { return UNIT[t].move == WHEEL || UNIT[t].move == TRACK; }
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
-inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER; } // may be put in a regiment
+inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
 enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, BTYPES };
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
@@ -40,7 +40,7 @@ enum OK_ : u8 { O_NONE, O_MOVE, O_ATTACK, O_BOARD, O_LAND, O_SAB, O_WORK, O_BACK
 struct Pt { float x = 0, y = 0; };
 struct Order { OK_ k = O_NONE; float x = 0, y = 0; int id = 0; };
 struct Unit {
-  int id = 0; u8 type = 0, team = 0, st = 0, army = 0; bool gone = false, flip = false, sentry = false, dug = false; float x = 0, y = 0, dir = 0, aim = 0, hp = 0, max = 0, sup = 100, alt = 0, v = 0; // sup: supplies, or fuel for whatever has an engine
+  int id = 0; u8 type = 0, team = 0, st = 0, army = 0, aid = 0; bool gone = false, flip = false, sentry = false, dug = false; float x = 0, y = 0, dir = 0, aim = 0, hp = 0, max = 0, sup = 100, alt = 0, v = 0; // sup: supplies, or fuel for whatever has an engine
   Order o; int tgt = 0; float cool[4] = {}; float look = 0, wait = 0, fire = 0, hot = 0, mov = 0, seen = 0, idle = 0, still = 0; Pt post; // seen: how long it stays given away
   Goods load{}; int home = 0, from = 0, to = 0, in = 0; Mat what = NOMAT; int slot = 0; float want = 0; int riders[8] = {}; float ammo = 0; int work = 0; u8 job = 0; Pt goal; float px = 0, py = 0, pd = 0, pa = 0; }; // px, py, pd, pa: where it was a step ago, so that drawing can glide
 struct Bld {
@@ -50,6 +50,8 @@ struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 
 struct Item { u8 type; int at; float left; bool paid; }; // something being trained or made
 struct Shell { u8 kind, team; float x, y, X, Y, t, T, dmg, splash; int from, tgt; u8 big; float vx, vy, hp; }; // kind: a Weapon, or 100 rocket, 101 silo missile, 102 interceptor, 103 torpedo, 104 parachute
 struct MineF { int id; u8 team; bool sea, laid; float x, y; };
+struct Band { u8 level = 0; short men = 0; int boss = 0; float x = 0, y = 0; }; // a regiment and the commander who leads it
+extern const char* RANK[6]; extern const float RANK_AT[6]; extern const char* RANK_GIVES[6];
 struct Truce { float mood = 0; bool war = false, ally = false; float raids = 0, since = 0; };
 struct Team {
   bool out = false, ai = false; u8 side = 0; float pop = 40, food = 60, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
@@ -63,6 +65,7 @@ struct Sim {
   std::vector<u8> sees[NATIONS + 1], known; // sees: ticks left of being in sight, for the player's side and each other; known: the player has been there
   std::vector<Event> events; std::vector<int> dirty; bool wayMoved = true, bldMoved = true; float nextLinks = 0, nextLook = 0, nextOwn = 0, nextTown = 0; int ownRow = 0; long tick = 0;
   // looked up, never saved
+  std::vector<Band> band; int who = 0; Band* bandOf(const Unit& q) { return q.army && band.size() ? &band[q.team * 256 + q.army] : nullptr; } int levelOf(const Unit& q) { Band* z = bandOf(q); return z ? z->level : 0; } bool shielded(const Unit& q) { if (q.type != COMMANDER) return false; Band* z = bandOf(q); return z && z->men > 0; } void bands(); void lead(int team, int army); void earn(float xp);
   std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
   // ---- setting up
   void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); void rebuild();

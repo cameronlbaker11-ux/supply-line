@@ -8,12 +8,13 @@
 #include <vector>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 enum Ground : u8 { PLAIN, FOREST, MOUNT, SNOW, WATER, FORD, SEA };
+enum Biome : u8 { MEADOW, DESERT, JUNGLE, MARSH, HILLS, COLD, BIOMES };
 enum Lies { OIL = 1, ORE, NITRE, RARE, OLDTOWN };
 constexpr int T = 16, NATIONS = 10, NOBODY = 0; // nations are 1 to 10; 0 is nobody, 11 the ice
 struct Site { int kind, x, y, nation; };
 inline float hash3(int x, int y, int s) { u32 h = u32(x) * 374761393u ^ u32(y) * 668265263u ^ u32(s) * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return float(h ^ (h >> 16)) / 4294967296.f; }
 struct World {
-  int W = 0, H = 0, N = 0; std::vector<u8> ground, nation, deep; std::vector<int> isle, isleSize; std::vector<u8> open; std::vector<Site> start, sites;
+  int W = 0, H = 0, N = 0; std::vector<u8> ground, nation, bio, deep, high, field; /* high: tiles in from the foot of the mountain; field: something lies here */ std::vector<int> isle, isleSize; std::vector<u8> open; std::vector<Site> start, sites;
   bool in(int x, int y) const { return x >= 0 && y >= 0 && x < W && y < H; }
   int at(float x, float y) const { return std::clamp(int(std::floor(y / T)), 0, H - 1) * W + std::clamp(int(std::floor(x / T)), 0, W - 1); }
   float cx(int i) const { return (i % W) * T + T / 2; }
@@ -22,3 +23,5 @@ struct World {
 };
 extern World world;
 const char* nationName(int n);
+struct BiomeInfo { const char *name, *good, *bad; float foot, car, sight, cover, eat; }; // speed off the road, sight, damage taken by troops, supplies used
+extern const BiomeInfo BIOME[BIOMES];
