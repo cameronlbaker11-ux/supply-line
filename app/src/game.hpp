@@ -12,7 +12,7 @@ struct Game {
   enum Mode { TITLE, PICK, PLAY, OVER } mode = TITLE; Rules next; bool paused = false, mute = false, live = false; float speed = 1, acc = 0, clock = 0, shake = 0; std::set<int> sel; int selB = 0; std::string tool, tip; int kind = -1, moving = 0, roadA = -1; Sim::Plan plan; int planTo = -1; Pt roadPt; std::vector<Fx> fx; std::vector<Mark> marks; std::vector<Msg> msgs; Pt last; std::string saves; float mx = 0, my = 0, wx = 0, wy = 0; bool inside = false, overPanel = false; bool drag = false, dragOn = false, mini = false; Pt from, fromW; int tab = 0, lead = -1; std::string page; float zoomTo = 2; int sure = 0; float saveT = 0; Bld ghost; bool ghostOk = false; std::string ghostWhy; int shipSel = 0; double stepMs = 0; Game() { ghost.type = 255; } };
 extern Game G;
 void snd(const char* k, float x = -1, float y = -1); void sndInit(); void sndMute(bool m);
-void drawInit(); void drawWorld(float dt, float f); void eventsToFx(); int facing(float a, int n); const Pic& unitIcon(int type, const Pic** on = nullptr, float* ox = nullptr, float* oy = nullptr); const Pic& bldIcon(int type); // f: how far between two steps
+void drawInit(); void drawWorld(float dt, float f); void eventsToFx(); int facing(float a, int n); const Pic& unitIcon(int t); int markOf(int t); const Pic& bldIcon(int type); // f: how far between two steps
 void panels(); bool pressAt(float x, float y, bool right); void press(const std::string& id); void note(const std::string& s, Col c = C::ink); std::vector<Unit*> picks(); Bld* mine(); bool canShow(int team, const Unit& q);
 int buildSpot(int type, float x, float y, int* ty);
 
