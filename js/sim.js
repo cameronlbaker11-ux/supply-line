@@ -476,7 +476,7 @@ function hurt(S, e, d, by) {
     return;
   }
   if (e.arm) d *= .4; const a = men(e); e.hp -= d; e.hot = 5; e.hitT = S.t; const n = men(e);
-  if (isShip(e)) { alarm(S, e.team, 'sh', 'A ' + SNAME[e.type] + ' is under attack', e.x, e.y, 15); if (e.hp <= 0) { S.teams[e.team].lost++; ev(S, 'sink', { x: e.x, y: e.y, dir: e.dir, type: e.type, team: e.team }); const n = (e.riders || []).length; say(S, e.team, 'A ' + SNAME[e.type] + ' was sunk' + (n ? ' with ' + n + (n > 1 ? ' squads' : ' squad') + ' aboard' : ''), e.x, e.y, 'bad'); if (e.team) say(S, by, TNAME[e.team] + ' ' + SNAME[e.type] + ' sunk', e.x, e.y, 'good'); } return; }
+  if (isShip(e)) { alarm(S, e.team, 'sh', 'A ' + SNAME[e.type] + ' is under attack', e.x, e.y, 15); if (e.hp <= 0) { S.teams[e.team].lost++; ev(S, 'sink', { x: e.x, y: e.y, dir: e.dir, type: e.type, team: e.team }); const n = (e.riders || []).length; say(S, e.team, 'A ' + SNAME[e.type] + ' was sunk' + (n ? ' with ' + aboard(e.riders) + ' aboard' : ''), e.x, e.y, 'bad'); if (e.team) say(S, by, TNAME[e.team] + ' ' + SNAME[e.type] + ' sunk', e.x, e.y, 'good'); } return; }
   if (e.type === 'convoy') { alarm(S, e.team, 'cv', e.tk ? 'A fuel truck is under fire' : 'A convoy is under fire', e.x, e.y, 15); if (n < a) { e.cargo *= n / a; for (let k = n; k < a; k++) { const p = truckPos(e, k); ev(S, 'boom', { x: p.x, y: p.y, big: 1 }); } } }
   else if (e.type === 'tank') { if (e.hp <= 0) { ev(S, 'boom', { x: e.x, y: e.y, big: 2 }); ev(S, 'wreck', { x: e.x, y: e.y, dir: e.dir, team: e.team }); } }
   else if (e.type === 'train') { alarm(S, e.team, 'tn', 'A train is under fire', e.x, e.y, 15); if (e.hp <= 0) { for (let k = 0; k < RAIL.cars; k++) { const p = carPos(e, k); ev(S, 'boom', { x: p.x, y: p.y, big: k ? 1 : 2 }); } for (const q of e.riders) letOut(S, q.u, e.x, e.y + 20, .5); } }
@@ -822,14 +822,15 @@ function nextSquad(S, u) { // still loaded: anyone else near by?
   if (u.cargo > 2) { let g = null, gd = 460; for (const q of S.u) if (hungry(S, u, q)) { const d = dist(q.x, q.y, u.x, u.y); if (d < gd) { gd = d; g = q; } } if (g) { u.job = { src: 0, sq: g.id }; if (toSquad(S, u)) return; } }
   goHome(S, u);
 }
+const homes = (S, u) => { const me = u.sea && isleAt(u.x, u.y); return S.b.filter(b => b.team === u.team && b.built && (b.type === 'hq' || (b.linked && (b.type === 'depot' || b.type === 'refinery'))) && (!me || isleAt(b.x, b.y) === me)); }; // a truck that was shipped over stays on that land
 function goHome(S, u) {
-  let g = null, gd = 1e9; for (const b of S.b) if (b.team === u.team && b.built && (b.type === 'hq' || (b.linked && (b.type === 'depot' || b.type === 'refinery')))) { const d = dist(b.x, b.y, u.x, u.y); if (d < gd) { gd = d; g = b; } }
+  let g = null, gd = 1e9; for (const b of homes(S, u)) { const d = dist(b.x, b.y, u.x, u.y); if (d < gd) { gd = d; g = b; } }
   u.job = null; if (!g || !crossTo(S, u, g.x, gate(g), 'home')) { u.st = 'idle'; u.wait = 5; }
 }
 // The player sends a convoy to one squad: straight there if it is loaded, by way of the handiest stores if not.
 function deliver(S, u, q) {
   if (!u || u.type !== 'convoy' || !q || q.team !== u.team || !takes(u, q) || q.hp <= 0) return u && u.tk ? 'Fuel trucks only refuel tanks' : 'Convoys supply rifles, commandos and guns'; if (q.sup >= 95) return q.type === 'tank' ? 'That tank is already full' : 'That squad is already full'; if (u.tk && u.cargo > .5 && u.load === 'oil') return 'It is carrying oil: that goes to the refinery first';
-  if (u.cargo > 6) { u.job = { src: 0, sq: q.id, told: true }; if (toSquad(S, u)) return ''; goHome(S, u); return 'No way through for trucks'; }
+  u.lift = null; if (u.cargo > 6) { u.job = { src: 0, sq: q.id, told: true }; if (toSquad(S, u)) return ''; goHome(S, u); return 'No way through for trucks'; }
   let g = null, gd = 1e9; for (const b of S.b) if (b.team === u.team && b.built && (u.tk ? b.fuel > 6 && b.type !== 'factory' : b.type === 'hq' ? b.stock > HQ_KEEP + 6 : b.type === 'depot' && b.stock > 10)) { const d = dist(b.x, b.y, u.x, u.y) + dist(b.x, b.y, q.x, q.y); if (d < gd) { gd = d; g = b; } }
   if (!g) return u.tk ? 'You have no fuel to load' : 'Nothing to load: your stores are empty'; u.job = { src: g.id, sq: q.id, told: true, l: 'fuel' }; if (crossTo(S, u, g.x, gate(g), 'fetch')) return ''; goHome(S, u); return 'No way through for trucks';
 }
@@ -842,7 +843,7 @@ function convoy(S, u, dt) {
   }
   const J = u.job, src = J && byId(S, J.src);
   if (u.st === 'idle' || u.st === 'stuck') {
-    if ((u.wait -= dt) > 0) return; u.wait = 1.2; if (!roadOK(S, u.team, tileAt(u.x, u.y)) && u.st === 'idle' || u.st === 'stuck' && u.gap !== undefined && !S.road[u.gap] && !S._.bmap[u.gap]) { u.gap = undefined; goHome(S, u); return; } // the road was taken up, not just cut
+    if ((u.wait -= dt) > 0) return; u.wait = 1.2; if (!roadOK(S, u.team, tileAt(u.x, u.y)) && u.st === 'idle' && !(u.sea && !homes(S, u).length) || u.st === 'stuck' && u.gap !== undefined && !S.road[u.gap] && !S._.bmap[u.gap]) { u.gap = undefined; goHome(S, u); return; } // the road was taken up, not just cut
     if (u.st === 'stuck' && J) { // carry on with the same trip once the road is open again
       const loaded = u.cargo > .5; if (J.sq && loaded && toSquad(S, u)) return; const b = loaded ? J.dst && byId(S, J.dst) : src; if (b && sendTo(S, u, b, 0, loaded ? 'go' : 'fetch')) return;
       alarm(S, u.team, 'st', u.tk ? 'A fuel truck is stuck: the road is cut' : 'A convoy is stuck: the road is cut', u.x, u.y, 25);
@@ -972,13 +973,13 @@ function rideFrom(S, u, to) {
 }
 function ride(S, u, to) {
   const g = rideFrom(S, u, to); if (!g || u.type === 'train') return to && to.port ? 'No ship can take them there' : 'No train can take them there'; u.ride = { from: g.id, to: to.id, t: S.t }; const x = clamp(u.x, g.x - 80, g.x + 80), y = g.y + (u.y < g.y ? -8 : g.h * 8 + 10);
-  if (u.type === 'convoy') { u.job = null; if (!crossTo(S, u, g.x, gate(g), 'home')) { u.ride = null; u.st = 'idle'; return 'No way through for trucks'; } } else order(S, u, { k: 'ride', x, y }); return '';
+  if (u.type === 'convoy') { u.job = null; u.lift = null; if (!crossTo(S, u, g.x, gate(g), 'home')) { u.ride = null; u.st = 'idle'; return 'No way through for trucks'; } } else order(S, u, { k: 'ride', x, y }); return '';
 }
 function tryBoard(S, u) {
   const g = byId(S, u.ride.from); if (!g || !g.q || g.team !== u.team || !byId(S, u.ride.to)) { u.ride = null; return false; } const d = Math.max(Math.abs(u.x - g.x) - g.w * 8, Math.abs(u.y - g.y) - g.h * 8);
   if (d > 22) { if (S.t - u.ride.t > 2 && (u.type === 'convoy' ? u.st === 'idle' : !u.path.length && !u.ord)) u.ride = null; return false; } g.q.push({ u, to: u.ride.to, t: S.t }); u.ride = null; u.ord = null; u.path = []; u.tgt = 0; u.dash = null; u.gone = true; ev(S, 'board', { x: u.x, y: u.y, team: u.team }); return true;
 }
-function letOut(S, u, x, y, k) { const i = nearestOpen(S, tileAt(clamp(x, 8, W * T - 8), clamp(y, 8, H * T - 8))); u.x = cx(i); u.y = cy(i); u.hp = Math.max(1, u.hp * k); u.gone = false; u.ord = null; u.path = []; u.ride = null; u.tgt = 0; u.look = 0; if (u.type === 'convoy') { u.trail = [[u.x, u.y]]; u.way = []; u.st = 'idle'; u.job = null; u.wait = 1; u.free = false; } S.u.push(u); }
+function letOut(S, u, x, y, k) { const i = nearestOpen(S, tileAt(clamp(x, 8, W * T - 8), clamp(y, 8, H * T - 8))); u.x = cx(i); u.y = cy(i); u.hp = Math.max(1, u.hp * k); u.gone = false; u.ord = null; u.path = []; u.ride = null; u.tgt = 0; u.look = 0; if (u.type === 'convoy') { u.trail = [[u.x, u.y]]; u.way = []; u.st = 'idle'; u.job = null; u.wait = 1; u.free = false; u.lift = null; u.sea = true; } S.u.push(u); }
 function sendOn(S, u) { const A = S.teams[u.team], b = byId(S, A.haul); if (!b || b.team !== u.team || !hasRail(b)) { A.haul = 0; return; } if (u.type === 'train') return; if (ride(S, u, b) && u.type !== 'convoy') order(S, u, { k: 'move', x: b.x + (rnd(S) - .5) * 90, y: b.y + b.h * 8 + 24 }); }
 // A place that only trains can reach has no trucks of its own: a spare convoy rides out to it.
 function sendTrucks(S, t) {
@@ -986,7 +987,7 @@ function sendTrucks(S, t) {
     b.lone = false; if (!b.rf || b.road || !S.u.some(u => u.team === t && u.type === (b.port ? 'cargo' : 'train'))) continue; const f = flood(S, t, tilesOf(b).filter(i => street(b, i))), there = u => f.d[tileAt(u.x, u.y)] >= 0;
     for (const tk of [false, true]) { const kin = S.b.filter(q => q !== b && q.team === t && q.built && stores(q) && !hasLine(q) && (!tk || q.air || q.type === 'factory' || S.u.some(z => z.type === 'tank' && z.team === t && dist(z.x, z.y, q.x, q.y) < 480)) && floodTo(f, q) >= 0); if (!kin.length) continue; const all = cv.filter(u => !!u.tk === tk);
       if (all.some(u => there(u) || (u.ride && u.ride.to === b.id)) || S.b.some(q => q.q && q.q.some(z => z.to === b.id && z.u.type === 'convoy' && !!z.u.tk === tk)) || S.u.some(o => o.riders && o.team === t && o.riders.some(z => z.to === b.id && z.u.type === 'convoy' && !!z.u.tk === tk))) continue;
-      const c = all.filter(u => !u.ride && u.cargo < 1 && !u.job).sort((a, c) => dist(a.x, a.y, b.x, b.y) - dist(c.x, c.y, b.x, b.y))[0]; if (all.length < 2) { if (!tk) b.lone = true; } else if (c) ride(S, c, b); } }
+      const c = all.filter(u => !u.ride && !u.lift && u.cargo < 1 && !u.job).sort((a, c) => dist(a.x, a.y, b.x, b.y) - dist(c.x, c.y, b.x, b.y))[0]; if (all.length < 2) { if (!tk) b.lone = true; } else if (c) ride(S, c, b); } }
 }
 function platform(S) { // nobody waits for ever: if no train can come any more, they go on foot
   for (const b of S.b) if (b.q && b.q.length) { const on = S.u.some(u => u.team === b.team && carries(u, b) && u.hp > 0); b.q = b.q.filter(q => { const to = byId(S, q.to); if (to && on && to.net && to.net === b.net && to.team === b.team) return true; if (S.t - q.t < 25) return true; letOut(S, q.u, b.x, b.y + b.h * 8 + 12, 1); if (to && q.u.type !== 'convoy') order(S, q.u, { k: 'move', x: to.x, y: to.y + to.h * 8 + 24 }); return false; }); }
@@ -1331,9 +1332,28 @@ function shoreNear(S, u, x, y, n) { // open ground within a short row of the shi
 }
 function boats(S, dt) {
   for (const q of S.lb) { let c = null; if (!q.out) { c = byId(S, q.id); if (!c) { c = null; q.out = 1; q.tx = q.sx; q.ty = q.sy; } else { q.tx = c.x; q.ty = c.y; } } const d = dist(q.x, q.y, q.tx, q.ty), v = 40 * dt; if (d > Math.max(v, c ? 14 : 2)) { q.dir = Math.atan2(q.ty - q.y, q.tx - q.x); q.x += (q.tx - q.x) / d * v; q.y += (q.ty - q.y) / d * v; continue; }
-    q.done = 1; if (c) { c.due = Math.max(0, (c.due || 0) - (q.u.type === 'tank' ? 2 : 1)); c.riders.push({ u: q.u, to: 0 }); } else { letOut(S, q.u, q.tx, q.ty, 1); if (q.gx !== undefined) order(S, q.u, { k: 'move', x: q.gx + (rnd(S) - .5) * 90, y: q.gy + (rnd(S) - .5) * 70 }); } } S.lb = S.lb.filter(q => !q.done);
+    q.done = 1; if (c) { c.due = Math.max(0, (c.due || 0) - (heavyLoad(q.u) ? 2 : 1)); c.riders.push({ u: q.u, to: 0 }); } else { letOut(S, q.u, q.tx, q.ty, 1); if (q.gx !== undefined && q.u.type === 'convoy') { if (isleAt(q.gx, q.gy) === isleAt(q.u.x, q.u.y)) crossTo(S, q.u, q.gx + (rnd(S) - .5) * 60, q.gy + (rnd(S) - .5) * 60, 'home'); } else if (q.gx !== undefined) order(S, q.u, { k: 'move', x: q.gx + (rnd(S) - .5) * 90, y: q.gy + (rnd(S) - .5) * 70 }); } } S.lb = S.lb.filter(q => !q.done);
 }
 // Things squads do besides fighting: rowing out to a ship, setting up an emplacement and packing one up.
+// Trucks drive to the shore, or on to the jetty, and are rowed out like everyone else. From a jetty they fill up at the harbour first.
+const heavyLoad = q => q.type === 'tank' || q.type === 'convoy', aboard = l => { const v = l.filter(q => heavyLoad(q.u)).length, n = l.length - v; return [v && v + (v > 1 ? ' vehicles' : ' vehicle'), n && n + (n > 1 ? ' squads' : ' squad')].filter(Boolean).join(' and '); };
+function bank(S, u, c) { // the open ground nearest to the ship on the land the truck is on
+  const X = (c.x / T) | 0, Y = (c.y / T) | 0, me = isleAt(u.x, u.y); let best = -1, bs = 150; for (let b = -9; b < 10; b++) for (let a = -9; a < 10; a++) { if (!inMap(X + a, Y + b)) continue; const i = (Y + b) * W + X + a; if (geo.isle[i] !== me || !walkCost(S, i) || !S._.reach[i]) continue; const d = dist(cx(i), cy(i), c.x, c.y); if (d < bs) { bs = d; best = i; } } return best;
+}
+function loadOn(S, u, c) {
+  if (!u || u.type !== 'convoy' || !c || !c.riders || !isShip(c) || c.team !== u.team) return 'Trucks go on transports and cargo ships'; if (!roomIn(c, u)) return 'That ship is full';
+  const z = quay(S, c), i = z ? -1 : bank(S, u, c); if (!z && i < 0) return 'The ship is too far from the shore'; const st = u.st; if (!crossTo(S, u, z ? z.x : cx(i), z ? gate(z) : cy(i), 'home')) { u.st = st; u.way = []; u.free = false; goHome(S, u); return 'No way through for trucks'; }
+  u.job = null; u.ride = null; u.lift = { id: c.id, w: 0 }; return '';
+}
+function toShip(S, u, dt) {
+  const c = byId(S, u.lift.id), stop = why => { u.lift = null; u.way = []; u.st = 'idle'; u.wait = 1; if (why) say(S, u.team, why, u.x, u.y, 'bad'); return false; }; if (!c || c.hp <= 0) return stop();
+  const z = quay(S, c), pier = z && z.pier && Math.max(Math.abs(u.x - z.x) - z.w * 8, Math.abs(u.y - z.y) - z.h * 8) < 34;
+  if ((pier || dist(c.x, c.y, u.x, u.y) < 165) && c.v < 6) {
+    if (!roomIn(c, u)) return stop('That ship is full'); if (pier) { if (S.t < (c.gang || 0)) return true; c.gang = S.t + .7; const key = u.tk ? 'fuel' : 'stock', n = u.tk && u.cargo > .5 && u.load !== 'fuel' ? 0 : Math.max(0, Math.min(CAP * men(u) / 3 - u.cargo, z[key])); if (n > 0) { z[key] -= n; u.cargo += n; if (u.tk) u.load = 'fuel'; if (z.loc > z.stock) z.loc = z.stock; if (z.locF > z.fuel) z.locF = z.fuel; } }
+    c.due = (c.due || 0) + 2; c.auto = false; c.job = null; u.lift = null; u.way = []; u.gone = true; S.lb.push({ x: pier ? z.pier[2] : u.x, y: pier ? z.pier[3] : u.y, sx: u.x, sy: u.y, tx: c.x, ty: c.y, id: c.id, u, team: u.team }); ev(S, 'boat', { x: u.x, y: u.y, team: u.team }); return true;
+  }
+  if (drive(S, u, dt)) { if ((u.lift.w += dt) > 25) return stop('The ship is too far from the shore to board'); if (c.v < 6 && (u.lift.n = (u.lift.n || 0) - dt) <= 0) { const w = u.lift.w, e = loadOn(S, u, c); if (e) return stop(e); u.lift.w = w; u.lift.n = 3; } } return true;
+}
 function special(S, u, dt) {
   const o = u.ord, stop = why => { u.ord = null; u.path = []; u.plant = 0; if (why) say(S, u.team, why, u.x, u.y, 'bad'); };
   if (o.k === 'board') { const c = byId(S, o.id); if (!c || c.hp <= 0) return stop(); const z = quay(S, c), pier = z && z.pier && Math.max(Math.abs(u.x - z.x) - z.w * 8, Math.abs(u.y - z.y) - z.h * 8) < 34; if ((pier || dist(c.x, c.y, u.x, u.y) < 165) && c.v < 6) { if (!roomIn(c, u)) return stop('That ship is full'); if (pier) { if (S.t < (c.gang || 0)) { u.path = []; return; } c.gang = S.t + .7; } c.due = (c.due || 0) + (u.type === 'tank' ? 2 : 1); u.ord = null; u.path = []; u.tgt = 0; u.dash = null; u.gone = true; c.auto = false; c.job = null; S.lb.push({ x: pier ? z.pier[2] : u.x, y: pier ? z.pier[3] : u.y, sx: u.x, sy: u.y, tx: c.x, ty: c.y, id: c.id, u, team: u.team }); ev(S, 'boat', { x: u.x, y: u.y, team: u.team }); return; } if (walk(S, u, dt)) { if ((u.wait += dt) > 25) stop('The ship is too far from the shore to board'); } return; }
@@ -1469,7 +1489,7 @@ function step(S, dt) {
   for (const u of S.u) {
     WT = u.team;
     if (u.hp <= 0) continue; u.mov = Math.max(0, u.mov - dt); u.fire = Math.max(0, u.fire - dt); u.hot = Math.max(0, u.hot - dt); u.rev = Math.max(0, u.rev - dt); if (u.busy) u.busy = Math.max(0, u.busy - dt); if (u.got) u.got = Math.max(0, u.got - dt);
-    if (u.ride && tryBoard(S, u)) continue; if (u.ord && (u.ord.k === 'board' || u.ord.k === 'nest' || u.ord.k === 'pack')) { special(S, u, dt); if (!u.gone) feed(S, u, dt); continue; } if (SHIP[u.type]) ship(S, u, dt); else if (u.type === 'train') train_(S, u, dt); else if (u.type === 'convoy') convoy(S, u, dt); else if (u.type === 'engineers') engineers(S, u, dt); else if (u.type === 'artillery') artillery(S, u, dt); else if (u.type === 'tank') tank(S, u, dt); else infantry(S, u, dt);
+    if (u.ride && tryBoard(S, u)) continue; if (u.lift && toShip(S, u, dt)) continue; if (u.ord && (u.ord.k === 'board' || u.ord.k === 'nest' || u.ord.k === 'pack')) { special(S, u, dt); if (!u.gone) feed(S, u, dt); continue; } if (SHIP[u.type]) ship(S, u, dt); else if (u.type === 'train') train_(S, u, dt); else if (u.type === 'convoy') convoy(S, u, dt); else if (u.type === 'engineers') engineers(S, u, dt); else if (u.type === 'artillery') artillery(S, u, dt); else if (u.type === 'tank') tank(S, u, dt); else infantry(S, u, dt);
     if (S.over) return;
     // eating, and drawing from a depot in reach
     const foot = eats(u); let near = null;
@@ -1492,6 +1512,6 @@ function settle(S, t) {
 }
 function enemyHQ(S) { let last = null; for (let t = 1; t < TEAMS; t++) last = settle(S, t); return last; }
 
-root.SL = { noMove, canMove, moveTo, priceKey, fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
+root.SL = { loadOn, aboard, noMove, canMove, moveTo, priceKey, fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
 if (typeof module !== 'undefined') module.exports = root.SL;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
