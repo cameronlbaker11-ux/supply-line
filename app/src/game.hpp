@@ -1,0 +1,19 @@
+// The game round the war: what is selected, what is being placed, the panels, the sounds.
+#pragma once
+#include <set>
+#include "app.hpp"
+#include "gfx.hpp"
+#include "sim.hpp"
+namespace C { constexpr Col ink = 0xe9e4cfff, dim = 0xa5a68fff, acc = 0xcfe0a6ff, sup = 0x7cc0eeff, fuel = 0x63cdb4ff, good = 0x9fce78ff, bad = 0xf08a6aff, blue = 0x8fc4f0ff, bg = 0x20251dff, hi = 0x5c654cff, lo = 0x0e110cff, fire = 0xff7a5cff, pick = 0xdff0ffff; }
+struct Fx { int k; float x, y, t, l, vx = 0, vy = 0, r = 2, g = 0; Col c = 0xffffffff; float X = 0, Y = 0; }; // k: 0 puff, 1 flash, 2 tracer, 3 mark, 4 sinking ship
+struct Mark { const Pic* p; float x, y, t; int team; };
+struct Msg { std::string s; float x, y, t; Col c; };
+struct Game {
+  enum Mode { TITLE, PICK, PLAY, OVER } mode = TITLE; Rules next; bool paused = false, mute = false, live = false; float speed = 1, acc = 0, clock = 0, shake = 0; std::set<int> sel; int selB = 0; std::string tool, tip; int kind = -1, moving = 0, roadA = -1; Sim::Plan plan; int planTo = -1; Pt roadPt; std::vector<Fx> fx; std::vector<Mark> marks; std::vector<Msg> msgs; Pt last; std::string saves; float mx = 0, my = 0, wx = 0, wy = 0; bool inside = false, overPanel = false; bool drag = false, dragOn = false, mini = false; Pt from, fromW; int tab = 0, lead = -1; std::string page; float zoomTo = 2; int sure = 0; float saveT = 0; Bld ghost; bool ghostOk = false; std::string ghostWhy; int shipSel = 0; double stepMs = 0; Game() { ghost.type = 255; } };
+extern Game G;
+void snd(const char* k, float x = -1, float y = -1); void sndInit(); void sndMute(bool m);
+void drawInit(); void drawWorld(float dt, float f); void eventsToFx(); int facing(float a, int n); const Pic& unitIcon(int type); const Pic& bldIcon(int type); // f: how far between two steps
+void panels(); bool pressAt(float x, float y, bool right); void press(const std::string& id); void note(const std::string& s, Col c = C::ink); std::vector<Unit*> picks(); Bld* mine(); bool canShow(int team, const Unit& q);
+int buildSpot(int type, float x, float y, int* ty);
+
+bool hallOf(const Bld&); bool storesGoods(const Bld&); bool makesUnit(const Bld&, int); float reachOf(int type); void setTool(const std::string& t, int kind = -1); void newWar(); void goTo(float x, float y); void act(const std::string& err, const char* ok = "order"); std::string signCost(const Cost& c); Bld* shooter(int key, float x, float y, std::string& why, Unit** ship); extern const char* FIRE[10]; struct Card { char k; int t; }; extern const std::vector<Card> TABS[8]; extern const char* TABNAME[8]; extern const char TABKEY[8]; std::string useCard(const Card& c, bool many); void toggleSentry(); void groupUp(); Unit* unitUnder(float x, float y, bool any = false); Bld* bldUnder(float x, float y, bool any = false);

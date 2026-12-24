@@ -92,6 +92,8 @@ Fixes:
 
 ## 8. Sea
 
+- **Submarine missiles** (asked for later): four at a time at targets on land or sea, for 45 of its 100 supply. Needs Missiles research.
+- **Vehicle looks by era** (asked for later): trucks, tanks, guns, trains, planes and warships change shape in 1944, 1970 and today.
 - **Weapons**: light cannons (destroyers, battleships, gunboats), heavy cannons (battleships), torpedoes (destroyers, submarines), machine guns (all, against troops).
 - **Gunboat**: machine guns and light cannons only.
 - **Aircraft carrier**: 3 planes, refuelled and repaired from its own fuel. Needs refined materials.

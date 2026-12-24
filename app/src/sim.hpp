@@ -7,6 +7,7 @@
 #include <vector>
 #include "world.hpp"
 constexpr float DT = .05f;
+constexpr bool SUB_MISSILES = false; // for the second release
 // ---- goods ----
 enum Mat : u8 { BASIC, FUEL, REFINED, EXPLO, SMART, CRUDE, ORE_, NITRE_, RARE_, MATS, NOMAT = 255 }; // the last four are dug up, and made into the ones before them
 extern const char* MATNAME[MATS];
@@ -41,7 +42,7 @@ struct Order { OK_ k = O_NONE; float x = 0, y = 0; int id = 0; };
 struct Unit {
   int id = 0; u8 type = 0, team = 0, st = 0, army = 0; bool gone = false, flip = false, sentry = false, dug = false; float x = 0, y = 0, dir = 0, aim = 0, hp = 0, max = 0, sup = 100, alt = 0, v = 0; // sup: supplies, or fuel for whatever has an engine
   Order o; int tgt = 0; float cool[4] = {}; float look = 0, wait = 0, fire = 0, hot = 0, mov = 0, seen = 0, idle = 0, still = 0; Pt post; // seen: how long it stays given away
-  Goods load{}; int home = 0, from = 0, to = 0, in = 0; Mat what = NOMAT; int slot = 0; float want = 0; int riders[8] = {}; float ammo = 0; int work = 0; u8 job = 0; Pt goal; };
+  Goods load{}; int home = 0, from = 0, to = 0, in = 0; Mat what = NOMAT; int slot = 0; float want = 0; int riders[8] = {}; float ammo = 0; int work = 0; u8 job = 0; Pt goal; float px = 0, py = 0, pd = 0, pa = 0; }; // px, py, pd, pa: where it was a step ago, so that drawing can glide
 struct Bld {
   int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
   Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; };
@@ -78,7 +79,7 @@ struct Sim {
   // ---- troops
   Unit& spawn(int team, int type, float x, float y); std::string train(int team, int type, int at = 0); void untrain(int team, int k); void shops(float dt); void order(Unit& q, Order o); void orderGroup(const std::vector<int>& ids, float x, float y, int target = 0); void foot(Unit& q, float dt); void car(Unit& q, float dt); void hurt(Unit& q, float d, int by, Weapon w = RIFLE); void arm(Unit& q, float dt); void shoot(Unit& q, int slot, float tx, float ty, int id, bool isB); void hit(const Shell& s); void feed(float dt); float cover(const Unit& q) const; void look(); bool spots(int team, float x, float y) const; bool visible(int team, const Unit& q) const; void digIn(Unit& q); std::string board(Unit& q, Unit& ship); void letOut(Unit& ship); void flight(float dt); void bases(float dt); void minesWork(float dt); std::string layMines(int team, bool sea, float x, float y);
   // ---- supply
-  void trucks(Unit& q, float dt); void trains(Unit& q, float dt); void ships(Unit& q, float dt); void planes(Unit& q, float dt); void builders(Unit& q, float dt); Pt carAt(const Unit& q, int k) const; std::string fly(Bld& base, int kind, float x, float y, int id = 0); std::string aimAt(Bld& q, float x, float y, bool once); int freeSlot(const Bld& q) const; int planesAt(const Bld& q, int type = -1) const; std::string dropFrom(Unit& q, float x, float y);
+  void trucks(Unit& q, float dt); void trains(Unit& q, float dt); void ships(Unit& q, float dt); void planes(Unit& q, float dt); void builders(Unit& q, float dt); Pt carAt(const Unit& q, int k) const; std::string fly(Bld& base, int kind, float x, float y, int id = 0); std::string aimAt(Bld& q, float x, float y, bool once); int freeSlot(const Bld& q) const; int planesAt(const Bld& q, int type = -1) const; std::string dropFrom(Unit& q, float x, float y); std::string flyShip(Unit& ship, int kind, float x, float y, int id = 0); std::string subFire(Unit& q, float x, float y, bool dry = false); std::string buyDeck(Unit& ship, int kind); int deckSlot(const Unit& ship) const; // planes of an aircraft carrier
   // ---- nations
   void war(int a, int b, const std::string& why); void ally(int a, int b); void think(int team); void research(float dt); std::string learn(int team, int tech); void grudge(int victim, int by, float d, bool secret); std::string offer(int a, int b); std::string jointStrike(int a, int b, int target); void warden(float dt); std::string locked(int team, int tech) const; float strength(int team, float x, float y, float r) const;
 };
