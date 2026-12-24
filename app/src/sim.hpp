@@ -1,0 +1,87 @@
+// The war itself: no drawing here. One Sim is one war, and step() moves it on by a twentieth of a second.
+#pragma once
+#include <array>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include "world.hpp"
+constexpr float DT = .05f;
+// ---- goods ----
+enum Mat : u8 { BASIC, FUEL, REFINED, EXPLO, SMART, CRUDE, ORE_, NITRE_, RARE_, MATS, NOMAT = 255 }; // the last four are dug up, and made into the ones before them
+extern const char* MATNAME[MATS];
+typedef std::array<float, MATS> Goods;
+struct Cost { short basic = 0, fuel = 0, refined = 0, explo = 0, smart = 0; };
+// ---- units ----
+enum UT : u8 { RIFLES, BUILDER, SAPPER, COMMANDO, HEAVY, TRUCK, TANKER, GUN, CARRIER, LTANK, TANK, FLAKCAR, TRAIN, CARGO, OILER, TRANSPORT, GUNBOAT, DESTROYER, SUB, BATTLE, FLATTOP, FIGHTER, BOMBER, LIFTER, SCOUT, HELI, DRONE1, DRONE2, UTYPES };
+enum Move : u8 { FOOT, WHEEL, TRACK, RAILS, SAIL, FLY };
+enum Weapon : u8 { NOGUN, RIFLE, MG, ROCKET, CANNON, BIGGUN, HOWITZER, TORPEDO, FLAK, BOMB, WTYPES };
+struct WInfo { const char* name; float range, every, dmg, splash; float man, car, ship, wall, air; Mat eats; float ate; }; // man, car, ship, wall, air: how much of its damage tells on each
+extern const WInfo WEAPON[WTYPES];
+struct UInfo { const char* name; const char* text; Move move; Cost cost; short pop; float time; float hp; u8 men; float speed, sight; Weapon guns[4]; float hold; u8 seats, tech; float mile; float turn; }; // hold: goods it carries; seats: squads; mile: fuel burnt a tile
+extern const UInfo UNIT[UTYPES];
+inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int t) { return UNIT[t].move == FLY; } inline bool isFoot(int t) { return UNIT[t].move == FOOT; } inline bool isCar(int t) { return UNIT[t].move == WHEEL || UNIT[t].move == TRACK; }
+inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
+inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER; } // may be put in a regiment
+// ---- buildings ----
+enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, BTYPES };
+struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
+extern const BInfo BUILD[BTYPES];
+inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE; } // stores goods and feeds troops near it
+inline bool hasRail(int t) { return t == STATION || t == HUB; } inline bool hasQuay(int t) { return t == HARBOUR || t == PORT; } inline bool hasStrip(int t) { return t == STRIP || t == AIRFIELD || t == AIRBASE || t == HUB; }
+inline bool aims(int t) { return t == BIGGUNS || t == COASTGUN || t == MISSILES || t == SILO || t == DRONEHUB; }
+// ---- research ----
+enum Tech : u8 { T_NONE, T_RAIL, T_LOGI, T_BARRACKS, T_CITY, T_WORKS, T_ARTY, T_ARMOUR, T_TANK, T_MINES, T_AA, T_HEAVY, T_ROCKETS, T_SILO, T_SAM, T_AIR, T_BOMBER, T_AIRBASE, T_HELI, T_DRONE, T_SEA, T_PORT, T_DESTROYER, T_SUB, T_BATTLE, T_FLATTOP, T_REFINED, T_EXPLO, T_SMART, T_ERA2, T_ERA3, T_ERA4, TECHS };
+struct TInfo { const char* name; const char* text; u8 row, col; short cost; u8 needs[2]; }; extern const TInfo TECH[TECHS];
+// ---- the state ----
+enum Way : u8 { NOWAY, PLANNED, BUILT, BROKEN };
+enum OK_ : u8 { O_NONE, O_MOVE, O_ATTACK, O_BOARD, O_LAND, O_SAB, O_WORK, O_BACK, O_RIDE, O_DIG, O_DROP, O_PATROL, O_STRIKE };
+struct Pt { float x = 0, y = 0; };
+struct Order { OK_ k = O_NONE; float x = 0, y = 0; int id = 0; };
+struct Unit {
+  int id = 0; u8 type = 0, team = 0, st = 0, army = 0; bool gone = false, flip = false, sentry = false, dug = false; float x = 0, y = 0, dir = 0, aim = 0, hp = 0, max = 0, sup = 100, alt = 0, v = 0; // sup: supplies, or fuel for whatever has an engine
+  Order o; int tgt = 0; float cool[4] = {}; float look = 0, wait = 0, fire = 0, hot = 0, mov = 0, seen = 0, idle = 0, still = 0; Pt post; // seen: how long it stays given away
+  Goods load{}; int home = 0, from = 0, to = 0, in = 0; Mat what = NOMAT; int slot = 0; float want = 0; int riders[8] = {}; float ammo = 0; int work = 0; u8 job = 0; Pt goal; };
+struct Bld {
+  int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
+  Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; };
+struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 0, food = 0; bool hungry = false; float since = 0; char name[16] = {}; }; // level: 0 houses, 1 town, 2 city
+struct Item { u8 type; int at; float left; bool paid; }; // something being trained or made
+struct Shell { u8 kind, team; float x, y, X, Y, t, T, dmg, splash; int from, tgt; u8 big; float vx, vy, hp; }; // kind: a Weapon, or 100 rocket, 101 silo missile, 102 interceptor, 103 torpedo, 104 parachute
+struct MineF { int id; u8 team; bool sea, laid; float x, y; };
+struct Truce { float mood = 0; bool war = false, ally = false; float raids = 0, since = 0; };
+struct Team {
+  bool out = false, ai = false; u8 side = 0; float pop = 40, food = 60, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
+  int foe = 0; float next = 0, act = 0; int mode = 0; Pt rally; bool rallied = false; int lost = 0, killed = 0; float moved = 0; int homeTown = 0; float calm = 0; Pt start; int stage = 0; int hits = 0; float probe = 0; };
+struct Event { std::string kind, text; float x = 0, y = 0, a = 0; int team = 0, n = 0; };
+struct Rules { int level = 1; bool creative = false, world = false; int you = 1; u32 seed = 1; }; // level: 0 easy, 1 normal, 2 hard
+struct Sim {
+  Rules rules; float t = 0, setup = 600; int nextId = 1; u32 rng = 1; int over = 0; // over: 1 won, 2 lost
+  std::vector<Unit> u; std::vector<Bld> b; std::vector<Town> towns; std::vector<Shell> shells; std::vector<MineF> mines; Team teams[NATIONS + 1];
+  std::vector<u8> road, roadTeam, rail, railTeam, trench, trenchTeam, own; std::vector<float> prog; std::vector<int> at; // for each tile; at: the building on it; own: whose ground it is
+  std::vector<u8> sees[NATIONS + 1], known; // sees: ticks left of being in sight, for the player's side and each other; known: the player has been there
+  std::vector<Event> events; std::vector<int> dirty; bool wayMoved = true, bldMoved = true; float nextLinks = 0, nextLook = 0, nextOwn = 0, nextTown = 0; int ownRow = 0; long tick = 0;
+  // looked up, never saved
+  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_, trail; std::unordered_map<int, std::vector<Pt>> track;
+  // ---- setting up
+  void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); void rebuild();
+  // ---- small things
+  float rnd() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; } Unit* unit(int id); Bld* bld(int id); Bld* bldAt(int tile) { return tile < 0 || !at[tile] ? nullptr : bld(at[tile]); } Town* town(int id);
+  bool foes(int a, int b) const { return a && b && a != b && teams[a].to[b].war; } bool pals(int a, int b) const { return a == b || (a && b && teams[a].to[b].ally); } bool can(int team, int tech) const { return !tech || teams[team].tech[tech]; } bool quiet() const { return t < setup; }
+  void say(int team, const std::string& text, float x = 0, float y = 0, const char* kind = "info"); void ev(const char* kind, float x, float y, float a = 0, int team = 0, int n = 0); template <class F> void near(float x, float y, float r, F f); std::unordered_map<std::string, float> said; void alarm(int team, const std::string& key, const std::string& text, float x, float y, float gap);
+  // ---- ways
+  float ground(int i, Move m, int team) const; bool route(Unit& q, float x, float y); bool walk(Unit& q, float dt, float k = 1); bool refine(Unit& q); int openNear(int i, Move m, int team) const; void changed(int tile); bool lineClear(float x, float y, float X, float Y, Move m, int team) const;
+  struct Plan { std::vector<int> path, tiles; float cost = 0; std::string no; }; Plan planWay(int team, int kind, int a, int b); std::string buildWay(int team, int kind, const Plan& p); int erase(int team, int x0, int y0, int x1, int y1); // kind: 0 road, 1 rail, 2 trench
+  void breakWay(int tile, int by); void links();
+  // ---- buildings
+  std::string canPlace(int team, int type, int tx, int ty, const Bld* moving = nullptr); Bld* place(int team, int type, int tx, int ty, bool free = false); std::string pay(int team, const Cost& c, float x, float y, float reach = 640); bool afford(int team, const Cost& c, float x, float y, float reach = 640); void raze(Bld& q, int by); void hurtB(Bld& q, float d, int by); void finish(Bld& q); void ownGround(); void townsNow(); void townWork(float dt); void capture(float dt); std::string moveB(Bld& q, int tx, int ty); std::string removeB(Bld& q); int dockFor(int tx, int ty, int w, int h, Pt* pier); bool roadThere(int team, int type, int tx, int ty); std::string upgrade(Bld& q); int lyingAt(int tx, int ty, int w, int h, int kind); Bld* source(int team, Mat m, float need, float x, float y, float reach); float total(int team, Mat m) const; void makeGoods(float dt);
+  // ---- troops
+  Unit& spawn(int team, int type, float x, float y); std::string train(int team, int type, int at = 0); void untrain(int team, int k); void shops(float dt); void order(Unit& q, Order o); void orderGroup(const std::vector<int>& ids, float x, float y, int target = 0); void foot(Unit& q, float dt); void car(Unit& q, float dt); void hurt(Unit& q, float d, int by, Weapon w = RIFLE); void arm(Unit& q, float dt); void shoot(Unit& q, int slot, float tx, float ty, int id, bool isB); void hit(const Shell& s); void feed(float dt); float cover(const Unit& q) const; void look(); bool spots(int team, float x, float y) const; bool visible(int team, const Unit& q) const; void digIn(Unit& q); std::string board(Unit& q, Unit& ship); void letOut(Unit& ship); void flight(float dt); void bases(float dt); void minesWork(float dt); std::string layMines(int team, bool sea, float x, float y);
+  // ---- supply
+  void trucks(Unit& q, float dt); void trains(Unit& q, float dt); void ships(Unit& q, float dt); void planes(Unit& q, float dt); void builders(Unit& q, float dt); Pt carAt(const Unit& q, int k) const; std::string fly(Bld& base, int kind, float x, float y, int id = 0); std::string aimAt(Bld& q, float x, float y, bool once); int freeSlot(const Bld& q) const; int planesAt(const Bld& q, int type = -1) const; std::string dropFrom(Unit& q, float x, float y);
+  // ---- nations
+  void war(int a, int b, const std::string& why); void ally(int a, int b); void think(int team); void research(float dt); std::string learn(int team, int tech); void grudge(int victim, int by, float d, bool secret); std::string offer(int a, int b); std::string jointStrike(int a, int b, int target); void warden(float dt); std::string locked(int team, int tech) const; float strength(int team, float x, float y, float r) const;
+};
+template <class F> void Sim::near(float x, float y, float r, F f) { const int C = 128, nx = world.W * T / C + 1, ny = world.H * T / C + 1; int a0 = std::max(0, int((x - r) / C)), a1 = std::min(nx - 1, int((x + r) / C)), b0 = std::max(0, int((y - r) / C)), b1 = std::min(ny - 1, int((y + r) / C)); for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) for (int i : cell[b * nx + a]) { Unit& q = u[i]; if (q.gone || q.in) continue; float dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy; if (d <= r * r) f(q, std::sqrt(d)); } }
+inline float dist(float a, float b, float c, float d) { return std::hypot(a - c, b - d); }
+extern Sim sim;
