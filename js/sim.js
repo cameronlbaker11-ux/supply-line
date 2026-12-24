@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const WD = typeof module !== 'undefined' && module.exports ? require('./world.js') : root.WORLD;
-const W = WD.W, H = WD.H, TEAMS = 10, SETUP = 360, START = 600, PEOPLE = 40, T = 16, N = W * H;
+const W = WD.W, H = WD.H, TEAMS = 10, SETUP = 600, START = 600, PEOPLE = 40, T = 16, N = W * H;
 const GRASS = 0, FOREST = 1, WATER = 2, FORD = 3, ROCK = 4, SNOW = 5, MOUNT = 6, SEA = 7;
 const PLANNED = 1, BUILT = 2, BROKEN = 3;
 const COST = { depot: 40, town: 80, road: 1, bridge: 4, engineers: 20, convoy: 30, rifles: 25, commandos: 40, fort: 60, artillery: 120, trench: 2, armour: 40, air: 100, fighter: 60, bomber: 90, supply: 60, refinery: 120, tanker: 40, tank: 150, factory: 110, barracks: 70, aa: 60, heavy: 180, city: 150, rail: 2, railBridge: 6, station: 90, train: 140, hub: 420, harbour: 120, cargo: 90, tankship: 90, transport: 80, destroyer: 160, sub: 140, battle: 340, site: 180, silo: 420, sam: 140, airbase: 240, nest: 0 };
@@ -1108,7 +1108,7 @@ function think(S, tm) {
   if (wantTank && !wait && h.stock >= COST.tank + 15 && !train(S, tm, 'tank')) A.tankT = S.t + 70;
   // the air force: one airfield behind the front, then a mixed handful of planes
   if (wantAir && !busy && h.stock >= COST.air + 25) { A.airT = S.t + 60; const kind = can('airbase') && h.stock > COST.airbase + 60 ? 'airbase' : 'air', p = spot(S, tm, tileAt(airAt.x, airAt.y), kind); if (p) place(S, tm, kind, p[0], p[1]); }
-  for (const b of yard('silo')) if (b.built && b.stock >= SILO.shell && !b.goal && !truce(S)) { const L = S.b.filter(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q) && q.type !== 'nest' && !reachOf(b, q.x, q.y) && (q.team || S.t > 1500)).sort((x, y) => (y.team === A.foe) - (x.team === A.foe) || (y.hub || y.fort || y.type === 'factory' ? 1 : 0) - (x.hub || x.fort || x.type === 'factory' ? 1 : 0)); if (L.length) aimHeavy(S, b, { id: L[Math.min(L.length - 1, rnd(S) * 3 | 0)].id }); }
+  for (const b of yard('silo')) if (b.built && b.stock >= SILO.shell && !b.goal && !truce(S)) { const L = S.b.filter(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q) && q.type !== 'nest' && !reachOf(b, q.x, q.y) && (q.team || S.t > S.setup + 1140)).sort((x, y) => (y.team === A.foe) - (x.team === A.foe) || (y.hub || y.fort || y.type === 'factory' ? 1 : 0) - (x.hub || x.fort || x.type === 'factory' ? 1 : 0)); if (L.length) aimHeavy(S, b, { id: L[Math.min(L.length - 1, rnd(S) * 3 | 0)].id }); }
   // a gun emplacement or two in front of the foremost depot
   if (can('nest') && S.t > (A.nestT || 300) && front && S.b.filter(b => b.team === tm && b.type === 'nest').length < 4) { const u = rif.find(u => !u.ord && !u.tgt && !u.cap && u.sup > 95 && dist(u.x, u.y, front.x, front.y) < 170); if (u) { const a = Math.atan2(foe.y - front.y, foe.x - front.x) + (rnd(S) - .5) * 1.6; if (!pitch(S, u, front.x + Math.cos(a) * 95, front.y + Math.sin(a) * 85)) A.nestT = S.t + 110; } }
   if (S.level !== 'easy' && can('wall') && !A.walled && S.t > 900 && h.stock > 260 && !busy) { A.walled = 1; const q = planWall(S, tm, h.tx - 5, h.ty - 5, h.tx + 8, h.ty + 8); if (!q.er) buildWall(S, tm, q); }
