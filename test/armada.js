@@ -1,0 +1,8 @@
+// node test/armada.js : armadas, the regiments of the sea.
+const { SL, assert, world, run } = require('./kit.js'), T = SL.T;
+const [S, h] = world({ seed: 11, land: 1 }); let best = null, bd = 1e9; for (let y = 3; y < SL.H - 5; y++) for (let x = 3; x < SL.W - 6; x++) { const d = Math.hypot(x - h.tx, y - h.ty); if (d < bd && !SL.canPlace(S, 0, 'harbour', x, y)) { bd = d; best = [x, y]; } } const p = SL.place(S, 0, 'harbour', ...best); p.built = true; p.stock = 200; p.fuel = 100;
+const mk = k => SL.launch(S, 0, k, p), d = [mk('destroyer'), mk('destroyer')], b = mk('battle'), c = mk('cargo'), r = SL.spawn(S, 0, 'rifles', h), size = k => SL.armyOf(S, 0, k).length;
+assert.equal(SL.muster(S, [r]), ''); assert.equal(r.army, 1); assert.equal(SL.muster(S, d.concat(b)), ''); assert.equal(d[0].army, 11); assert.equal(size(1), 1); assert.deepEqual(SL.musterAs(S, d.concat(b)), ['end', 11]);
+SL.enlist(S, c, 11); assert(c.army === 11 && !c.auto, 'a cargo ship stays with it'); SL.enlist(S, r, 11); assert.equal(r.army, 1, 'soldiers stay out'); SL.enlist(S, d[0], 1); assert.equal(d[0].army, 11, 'ships stay out of regiments');
+SL.enlist(S, c, 0); assert(!c.army && c.auto, 'hauls again'); assert.equal(SL.muster(S, [d[0]]), ''); assert.equal(d[0].army, 12); assert.equal(SL.muster(S, [d[0], b]), ''); assert.equal(size(11) + size(12), 3);
+S.teams[0].joinS = 11; const n = mk('sub'), f = mk('tankship'); assert.equal(n.army, 11); assert(!f.army); const Z = SL.load(SL.save(S)); assert.equal(SL.armyOf(Z, 0, 11).length, size(11)); assert.equal(Z.teams[0].joinS, 11); run(S, 5); SL.disband(S, 0, 11); assert.equal(size(11), 0); assert.equal(S.teams[0].joinS, 0); assert.equal(size(1), 1); console.log('armada: all good');

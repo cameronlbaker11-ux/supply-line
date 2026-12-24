@@ -1,0 +1,25 @@
+// node test/ships.js : harbours, cargo ships, tankers, landings and the three warships.
+const { SL, assert, world, put, road, run } = require('./kit.js'), T = SL.T;
+const port = (S, h, t = 0) => { // a harbour as close as possible
+  const z = SL.isleAt(h.x, h.y); let best = null, bd = 1e9; for (let y = 3; y < SL.H - 5; y++) for (let x = 3; x < SL.W - 6; x++) { const d = Math.hypot(x - h.tx, y - h.ty); if (d < bd && SL.geo.isle[y * SL.W + x] === z && !SL.canPlace(S, t, 'harbour', x, y)) { bd = d; best = [x, y]; } } assert(best, 'no place for a harbour'); const b = SL.place(S, t, 'harbour', best[0], best[1]); b.built = true; b.prog = 1; return b;
+};
+for (const land of [7, 1]) {
+  const [S, h] = world({ seed: 11, land }), a = port(S, h); a.stock = 200; a.fuel = 120; SL.hq(S, 0).stock = 9000; road(S, h, a);
+  // another harbour across the water, not joined to headquarters
+  let b = null; for (let y = 3; y < SL.H - 6 && !b; y += 2) for (let x = 3; x < SL.W - 8 && !b; x += 2) { const i = y * SL.W + x; if (SL.geo.isle[i] && SL.geo.isle[i] !== SL.isleAt(h.x, h.y) && SL.geo.size[SL.geo.isle[i]] > 900 && !SL.canPlace(S, 0, 'harbour', x, y) && Math.hypot(x * T - a.x, y * T - a.y) < 4200) b = SL.place(S, 0, 'harbour', x, y); } assert(b, 'no far harbour'); b.built = true; b.prog = 1;
+  assert.equal(SL.train(S, 0, 'cargo'), ''); let t = run(S, 60, S => S.u.some(u => u.type === 'cargo')); const c = S.u.find(u => u.type === 'cargo'); assert(c, 'cargo ship built'); assert(SL.geo.sea[SL.tileAt(c.x, c.y)]); console.log('cargo ship after', t);
+  let px = c.x, py = c.y, jump = 0; t = run(S, 400, S => { jump = Math.max(jump, Math.hypot(c.x - px, c.y - py)); px = c.x; py = c.y; assert(SL.geo.sea[SL.tileAt(c.x, c.y)], 'on land'); return b.stock > 90; }); assert(b.stock > 90, 'goods shipped ' + b.stock + ' ' + JSON.stringify(c.job) + (c.x / T | 0) + ',' + (c.y / T | 0) + ' to ' + SL.moor(b).map(v => v / T | 0) + ' path ' + c.path.length); assert(jump < 4, 'no jumping'); console.log('goods across after', t, 'largest step', jump.toFixed(2));
+  // squads take the ship
+  const u = SL.spawn(S, 0, 'rifles', a); SL.order(S, u, { k: 'move', x: b.x, y: b.y + 90 }); const why = SL.ride(S, u, b); assert(!why, 'ride ' + why); t = run(S, 500, S => S.u.includes(u) && SL.isleAt(u.x, u.y) === SL.isleAt(b.x, b.y)); assert(S.u.includes(u) && SL.isleAt(u.x, u.y) === SL.isleAt(b.x, b.y), 'squad crossed'); console.log('squad across after', t);
+  // tanker
+  a.fuel = 130; b.fuel = 0; assert.equal(SL.train(S, 0, 'tankship'), ''); t = run(S, 500, () => (a.fuel = Math.max(a.fuel, 60), b.fuel > 40)); assert(b.fuel > 40, 'fuel shipped'); console.log('fuel across after', t);
+}
+{ // board from the beach and land on another
+  const [S, h] = world({ seed: 11, land: 1 }), a = port(S, h), c = SL.launch(S, 0, 'cargo', a), L = [0, 1, 2].map(() => SL.spawn(S, 0, 'rifles', a)); for (const u of L) SL.order(S, u, { k: 'board', id: c.id, x: c.x, y: c.y }); run(S, 60, () => c.riders.length === 3); assert.equal(c.riders.length, 3, 'boarded'); assert.equal(S.u.filter(u => L.includes(u)).length, 0);
+  const g = SL.shoreNear(S, c, c.x, c.y); assert(g > 0); SL.order(S, c, { k: 'land', x: (g % SL.W) * T, y: (g / SL.W | 0) * T }); let small = 0; run(S, 90, S => { small = Math.max(small, S.lb.length); return S.u.filter(u => L.includes(u)).length === 3; }); assert.equal(S.u.filter(u => L.includes(u)).length, 3, 'landed'); assert(small > 0, 'by boat'); const Z = SL.load(SL.save(S)); SL.step(Z, .05); console.log('three squads out and back by boat');
+}
+const pair = (a, b, gap, s, foeStill) => { const [S, h] = world({ seed: 11, land: 1 }), p = port(S, h), m = SL.seaNear(p.dock, 9, 60), x = (m % SL.W) * T, y = (m / SL.W | 0) * T; const A = SL.launch(S, 0, a, p), B = SL.launch(S, 1, b, p); Object.assign(A, { x, y }); Object.assign(B, { x: x + gap, y }); if (!SL.geo.sea[SL.tileAt(B.x, B.y)]) B.x = x - gap; run(S, s, () => A.hp <= 0 || B.hp <= 0); return [A, B, S]; };
+{ let [A, B] = pair('destroyer', 'sub', 90, 60); assert(B.hp <= 0 && A.hp > 0, 'destroyer beats submarine ' + A.hp + ' ' + B.hp); [A, B] = pair('sub', 'battle', 165, 200); console.log('submarine', A.hp | 0, 'battleship', B.hp | 0); assert(B.hp < B.max * .5, 'submarine hurts battleship'); [A, B] = pair('battle', 'destroyer', 185, 90); console.log('battleship', A.hp | 0, 'destroyer', B.hp | 0); assert(B.hp <= 0 && A.hp > 0); }
+{ // a battleship shells a base on land; without fuel it crawls, and a tanker fills it again
+  const [S, h] = world({ seed: 11, land: 1 }), p = port(S, h), e = put(S, 0, 'depot', p.tx + 6, p.ty + 6); e.team = 1; e.seen = true; const s = SL.launch(S, 0, 'battle', p), hp = e.hp; run(S, 60); assert(e.hp < hp || !S.b.includes(e), 'base shelled'); s.sup = 0; const k = SL.launch(S, 0, 'tankship', p); k.f = 100; k.auto = false; Object.assign(k, { x: s.x + 60, y: s.y }); p.fuel = 0; run(S, 14); assert(s.sup > 60, 'refuelled ' + s.sup); console.log('battleship shells the shore and is refuelled at sea'); }
+console.log('ships: all good');

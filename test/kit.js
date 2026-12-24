@@ -1,0 +1,12 @@
+// Helpers shared by the tests: a war with headquarters placed, all research done, and places put down where there is room.
+const SL = require('../js/sim.js'), assert = require('assert');
+const world = (o = {}) => { const S = SL.newGame(o.seed || 100, o.level || 'normal', o.land || 7); if (!o.tech) SL.learnAll(S); const h = SL.settle(S, 0); assert(h); SL.enemyHQ(S); for (const A of S.teams) A.ai = false; if (!o.setup) { S.setup = 0; S.t = 1; } h.stock = 9000; S.teams[0].pop = 500; return [S, h]; };
+const put = (S, t, k, X, Y, far = 60) => { const isle = SL.geo.isle[Y * SL.W + X]; for (let r = 0; r < far; r++) for (let y = Y - r; y <= Y + r; y++) for (let x = X - r; x <= X + r; x++) if (Math.max(Math.abs(x - X), Math.abs(y - Y)) === r && x > 0 && y > 0 && SL.geo.isle[y * SL.W + x] === isle && !SL.canPlace(S, t, k, x, y)) { SL.hq(S, t).stock += 500; const b = SL.place(S, t, k, x, y); b.built = true; b.prog = 1; return b; } throw Error('no room for ' + k); };
+const road = (S, a, b, t = 0) => { const p = SL.planRoad(S, t, SL.tileAt(a.x, SL.gate(a)), SL.tileAt(b.x, SL.gate(b))); assert(p, 'no road'); for (const i of p.tiles) { SL.setRoad(S, i, 2); S.rteam[i] = t; } S.tl = 0; };
+const run = (S, s, f) => { for (let i = 0; i < s * 20; i++) { SL.step(S, 1 / 20); if (!f || !f.keep) S._.ev.length = 0; if (f && f.call && f(S)) return i / 20; } return s; };
+// A flat world with no sea, rocks or woods, for tests that need a lot of open ground.
+const G = SL.geo, real = { isle: G.isle.slice(), deep: G.deep.slice(), sea: G.sea.slice() }, land = () => { for (const k in real) G[k].set(real[k]); };
+const flatten = S => { G.isle.fill(1); G.deep.fill(0); G.sea.fill(0); G.size[1] = 9e4; S._.terr.fill(0); S._.reach.fill(1); S._.todo.clear(); return S; };
+const plain = (o = {}) => { land(); const [S, h] = world(Object.assign({ land: 8 }, o)); h.stock = 5000; for (const A of S.teams) { A.pop = 500; A.food = 900; } S.b = S.b.filter(b => b.type !== 'town' || b.team !== SL.NOBODY); S._.bmap.fill(0); for (const b of S.b) for (const i of SL.tilesOf(b)) S._.bmap[i] = b.id; S._.bid = new Map(S.b.map(b => [b.id, b])); flatten(S); return [S, h]; };
+const blank = seed => { land(); const S = SL.newGame(seed, 'normal', 8); SL.learnAll(S); for (const A of S.teams) A.ai = false; S.setup = 0; S.t = 1; S.b = []; S.u = []; S._.bmap.fill(0); S._.bid = new Map(S.b.map(b => [b.id, b])); return flatten(S); };
+module.exports = { SL, assert, world, plain, blank, land, put, road, run };

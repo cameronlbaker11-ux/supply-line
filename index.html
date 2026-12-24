@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supply Line</title>
+<meta name="claude:search" content="Supply Line: real-time war strategy game on a world map of ten countries. Pick a country, place a headquarters and build depots, roads, railways, towns, cities, walls, trenches and mines. Convoys, trains and cargo ships carry resources to the front. Research a tech tree that speeds up with population: tanks, artillery, planes, airbases, destroyers, submarines, battleships, missile batteries and silos. Oil wells and refineries make fuel. Has a creative mode.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#12160f;overflow:hidden}
+canvas{display:block;position:absolute;left:0;top:0;image-rendering:pixelated;outline:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#cfe0a6;font:700 18px/1.4 ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<canvas id="v" aria-hidden="true"></canvas>
+<canvas id="c" tabindex="0" aria-label="Supply Line, a real-time strategy game played with the mouse and keyboard"></canvas>
+<div id="load">Drawing the map</div>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

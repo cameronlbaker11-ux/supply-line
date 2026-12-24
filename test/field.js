@@ -1,0 +1,19 @@
+// node test/field.js : trucks reach troops off the road, troops take cover, wait, flee, and armour helps.
+const { SL, assert, plain, world: real, land } = require('./kit.js');
+function world() { const S = plain()[0]; S.u = []; return S; }
+const run = (S, s, f) => { for (let i = 0; i < s * 20; i++) { SL.step(S, 1 / 20); if (f) f(S); S._.ev.length = 0; } };
+{ // no depot at all: the truck drives from headquarters over open ground
+  const S = world(), h = SL.hq(S, 0), c = SL.spawn(S, 0, 'convoy'), u = SL.spawn(S, 0, 'rifles'); SL.order(S, u, { k: 'move', x: h.x + 520, y: h.y + 160 }); run(S, 60); u.sup = 40; const d = SL.dist(u.x, u.y, h.x, h.y); let t = 0; while (u.sup < 95 && t++ < 120) run(S, 1); console.log(`squad ${d | 0} from headquarters is full again after ${t} s`); assert(t < 100); run(S, 90); console.log('the truck is then', c.st, 'and', SL.dist(c.x, c.y, h.x, h.y) | 0, 'from headquarters'); assert(!c.job && SL.dist(c.x, c.y, h.x, h.y) < 80);
+}
+{ // no truck: fights, saves its shots, then runs home, and goes back when it is full
+  const S = world(), h = SL.hq(S, 0), u = SL.spawn(S, 0, 'rifles'); SL.order(S, u, { k: 'move', x: h.x + 420, y: h.y + 120 }); run(S, 50); const at = [u.x, u.y]; u.sup = 0; run(S, 1); assert(u.flee, 'flees'); let k = 0; while (u.flee && k++ < 90) run(S, 1); console.log('fled for', k, 's, supply', u.sup | 0); run(S, 60); console.log('back at its post, off by', SL.dist(u.x, u.y, ...at) | 0); assert(SL.dist(u.x, u.y, ...at) < 60);
+}
+{ // cover: how many squads in a fight stand in some
+  let a = 0, n = 0; for (let g = 0; g < 12; g++) { land(); const [S, h0] = real({ seed: 300 + g, land: 8 }), X = h0.x + 40, Y = h0.y + 150; S.b = []; S.u = []; S._.bmap.fill(0); const us = []; for (const [t, x] of [[0, X - 45], [1, X + 45]]) for (let k = 0; k < 3; k++) { const u = { id: S.id++, type: 'rifles', team: t, x, y: Y + k * 34, dir: 0, hp: 100, max: 100, sup: 100, path: [], ord: null, tgt: 0, cool: 0, look: 0, mov: 0, fire: 0, hot: 0, rev: 0, det: 0, wait: 0, cargo: 0 }; S.u.push(u); us.push(u); } run(S, 6); for (const u of S.u) { n++; if (SL.coverAt(S, SL.tileAt(u.x, u.y)) < 1) a++; } } console.log(`${a} of ${n} squads were in cover after six seconds of fighting`); }
+for (const arm of [false, true]) { const S = world(), h = SL.hq(S, 0), c = SL.spawn(S, 0, 'convoy'); if (arm) { h.stock = 500; assert.equal(SL.armour(S, 0, c), ''); assert.equal(h.stock | 0, 460); } c.x += 400; c.y += 200; c.st = 'x'; const e = SL.spawn(S, 1, 'rifles', { x: c.x + 40, y: c.y - 40 }); let t = 0; while (c.hp > 0 && t++ < 200) { c.st = 'x'; run(S, 1); } console.log(arm ? 'armoured' : 'plain', 'convoy lasts', t, 's against one squad'); }
+{ // orders: empty, loaded and off the road, to a squad that has a depot in reach, and refusals
+  const S = world(), h = SL.hq(S, 0), c = SL.spawn(S, 0, 'convoy'), a = SL.spawn(S, 0, 'rifles'), b = SL.spawn(S, 0, 'rifles'); SL.order(S, a, { k: 'move', x: h.x + 420, y: h.y + 60 }); SL.order(S, b, { k: 'move', x: h.x + 380, y: h.y + 420 }); run(S, 70);
+  assert.equal(SL.deliver(S, c, SL.spawn(S, 1, 'rifles', { x: 2000, y: 1500 })) !== '', true); a.sup = b.sup = 80; assert.equal(c.st, 'idle'); assert.equal(SL.deliver(S, c, b), ''); let t = 0; while (b.sup < 95 && t++ < 150) run(S, 1); console.log('empty convoy ordered to a squad at 80% fills it in', t, 's'); assert(t < 120);
+  c.cargo = 24; b.sup = 90; a.sup = 70; assert.equal(SL.deliver(S, c, a), ''); assert.equal(c.st, 'field'); t = 0; while (a.sup < 95 && t++ < 150) run(S, 1); console.log('then loaded, from there to the other one in', t, 's'); assert(t < 120);
+  a.sup = 100; assert.equal(SL.deliver(S, c, a), 'That squad is already full'); h.stock = 0; h.cap = 0; S.teams[0].income = 0; c.cargo = 0; a.sup = 50; assert(/empty/.test(SL.deliver(S, c, a))); h.stock = 300; run(S, 150); assert(!c.job && SL.dist(c.x, c.y, h.x, h.y) < 90, 'goes back to work'); console.log('refusals and going home: fine');
+}
