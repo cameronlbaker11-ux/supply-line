@@ -1,0 +1,5 @@
+// node test/raze.js : troops burn down an abandoned town.
+const { SL, assert, world, run } = require('./kit.js'), [S, h] = world({ seed: 11 }), isle = SL.isleAt(h.x, h.y);
+const T = S.b.filter(b => b.type === 'town' && b.team === SL.NOBODY && SL.isleAt(b.x, b.y) === isle).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)), b = T[0], c = T[1];
+assert(SL.raze(S, 0, h)); assert.equal(SL.raze(S, 0, b), ''); const u = S.u.find(q => q.ord && q.ord.k === 'raze'); assert(u && u.team === 0); u.x = b.x + 150; u.y = b.y + 60; SL.order(S, u, u.ord); let t = run(S, 90, () => !S.b.includes(b)); console.log('razed after', t); assert(!S.b.includes(b) && t > 9 && !S._.bmap[SL.tileAt(b.x, b.y)] && !u.ord); assert.equal(S.teams[0].razed, 1);
+c.team = 0; assert(/Only abandoned/.test(SL.raze(S, 0, c))); c.team = SL.NOBODY; const L = [SL.spawn(S, 0, 'rifles'), SL.spawn(S, 0, 'commandos')]; assert.equal(SL.raze(S, 0, c, L), ''); for (const q of L) { q.x = c.x; q.y = c.y; } t = run(S, 30, () => !S.b.includes(c)); console.log('two squads', t); assert(t < 9); const Z = SL.load(SL.save(S)); run(Z, 2); console.log('raze: all good');

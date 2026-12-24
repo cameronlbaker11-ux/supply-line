@@ -193,10 +193,10 @@ function shutIn(S, team, tiles) {
 }
 function buildWall(S, team, q) { const z = locked(S, team, 'wall'), h = hq(S, team); if (z) return z; if (q.er) return q.er; if (!h || h.stock < q.cost) return 'Not enough resources: this wall needs ' + q.cost; h.stock -= q.cost; for (const i of q.tiles) { S.wall[i] = { t: team, s: PLANNED, p: 0, h: WALL.hp, k: team ? 0 : 1 }; if (i === q.gate || q.gates && q.gates.includes(i)) S.wall[i].g = 1; S._.wt.add(i); } gang(S, 'w', q.tiles); const rocks = q.tiles.filter(i => S._.terr[i] === ROCK); if (rocks.length) { for (const i of rocks) { S._.terr[i] = GRASS; S.clr.push(i); } reachAll(S._); } return ''; }
 function clearWall(S, team, ax, ay, bx, by) { let n = 0; for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) { const z = S.wall[y * W + x]; if (z && z.t === team) { n += z.s === PLANNED ? WALL.cost : z.s === BUILT ? WALL.cost / 2 : 0; delete S.wall[y * W + x]; } } const h = hq(S, team); if (h) h.stock += n; return n; }
-function hitWall(S, i, d, by) { const z = wallAt(S, i); if (!z || z.t === by) return; z.h -= d; alarm(S, z.t, 'wl', 'Your wall is under attack', cx(i), cy(i), 25); if (z.h > 0) return; z.s = BROKEN; z.p = 0; z.h = WALL.hp; S._.wt.add(i); ev(S, 'wall', { x: cx(i), y: cy(i) }); }
+function hitWall(S, i, d, by) { const z = wallAt(S, i); if (!z || !foes(S, z.t, by)) return; z.h -= d; alarm(S, z.t, 'wl', 'Your wall is under attack', cx(i), cy(i), 25); if (z.h > 0) return; z.s = BROKEN; z.p = 0; z.h = WALL.hp; S._.wt.add(i); ev(S, 'wall', { x: cx(i), y: cy(i) }); }
 function blast(S, x, y, rad, d, by) { const n = Math.ceil(rad / T), X = (x / T) | 0, Y = (y / T) | 0; for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) { const i = (Y + b) * W + X + a; if (inMap(X + a, Y + b) && S.wall[i]) { const q = dist(cx(i), cy(i), x, y); if (q < rad) hitWall(S, i, d * (1 - q / rad * .6), by); } } }
 function walkCost(S, i) {
-  if (S.wall[i]) { const z = wallAt(S, i); if (z && !(z.t === WT && gateAt(S, i))) return z.t === WT ? 0 : 14; }
+  if (S.wall[i]) { const z = wallAt(S, i); if (z && !(!foes(S, z.t, WT) && gateAt(S, i))) return !foes(S, z.t, WT) ? 0 : 14; }
   if (S.road[i] === BUILT) return .72;
   const t = S._.terr[i]; if (blocked(t)) return t === WATER && firm(S, i) ? 1.2 : 0;
   const id = S._.bmap[i]; if (id) { const b = bAt(S, i); if (b && (b.type === 'hq' && ((i / W) | 0) < b.ty + 2 || !street(b, i))) return 0; }
@@ -242,7 +242,7 @@ function route(S, u, x, y) {
 function walk(S, u, dt, k) {
   if (!u.path.length) return true;
   const i = tileAt(u.x, u.y), t = S._.terr[i], ter = S.road[i] === BUILT ? 1.35 : t === FOREST ? .72 : t === FORD ? .5 : t === SNOW ? .8 : 1;
-  { const [x, y] = u.path[0], l = dist(u.x, u.y, x, y) || 1, n = Math.min(l, 13), a = tileAt(u.x + (x - u.x) / l * n, u.y + (y - u.y) / l * n), z = wallAt(S, a); if (z && z.t !== u.team) { // an enemy wall in the way has to come down first
+  { const [x, y] = u.path[0], l = dist(u.x, u.y, x, y) || 1, n = Math.min(l, 13), a = tileAt(u.x + (x - u.x) / l * n, u.y + (y - u.y) / l * n), z = wallAt(S, a); if (z && foes(S, z.t, u.team)) { // an enemy wall in the way has to come down first
     if (truce(S)) { u.path = []; return true; } u.dir = Math.atan2(cy(a) - u.y, cx(a) - u.x); u.aim = u.dir; u.fire = .2; if (SHIP[u.type] || !BASH[u.type]) return false; if ((u.knock = (u.knock || 0) - dt) <= 0) { u.knock = u.type === 'tank' ? 1.6 : .7; if (u.type === 'tank') { ev(S, 'gun', { x: u.x, y: u.y, dir: u.dir, team: u.team, tank: u.id }); ev(S, 'hit', { x: cx(a), y: cy(a), fx: u.x, fy: u.y }); } else ev(S, 'dig', { x: cx(a), y: cy(a), team: u.team }); } hitWall(S, a, BASH[u.type] * (u.type === 'tank' ? 1 : .4 + .6 * u.hp / u.max) * dt, u.team); return false; } }
   let d = SPEED[u.type] * (u.type === 'engineers' || u.type === 'tank' ? 1 : .7 + .3 * u.sup / 100) * (u.type === 'tank' && ter === .72 ? .6 : ter) * (k || 1) * dt;
   while (d > 0 && u.path.length) {
@@ -262,6 +262,12 @@ function flood(S, team, src) {
 }
 const trace = (f, i) => { const r = []; for (let k = i; k !== -1; k = f.p[k]) r.push(k); return r.reverse(); };
 function floodTo(f, b) { let best = -1; for (const i of tilesOf(b)) if (f.d[i] >= 0 && (best < 0 || f.d[i] < f.d[best])) best = i; return best; }
+// Whether a building put down here would be joined to headquarters, or to a base that is, by the roads there are now.
+function roadThere(S, team, type, tx, ty, mv) {
+  const h = hq(S, team); if (!h) return false; const [w, hh] = SIZE[type], b = { type: ['air', 'station', 'hub', 'harbour', 'airbase'].includes(type) ? 'depot' : type, tx, ty, w, h: hh, st: type === 'station', hub: type === 'hub', air: type === 'air' || type === 'hub' || type === 'airbase', abase: type === 'airbase', port: type === 'harbour' }, was = mv && mv.built; if (mv) mv.built = false;
+  const f = flood(S, team, [...tilesOf(h), ...S.b.filter(q => q !== mv && q.team === team && q.built && q.linked).flatMap(q => tilesOf(q).filter(i => street(q, i)))]); if (mv) mv.built = was; const own = new Set(tilesOf(b)), on = i => S.road[i] === BUILT && f.d[i] >= 0;
+  return tilesOf(b).some(i => on(i) || street(b, i) && N8.some(([a, c]) => { const j = i + a + c * W; return !own.has(j) && f.d[j] >= 0 && roadOK(S, team, j); }));
+}
 function planRoad(S, team, a, b) {
   const f = i => { if (S.road[i] === BUILT || (S.road[i] === PLANNED && S.rteam[i] === team)) return .2; const id = S._.bmap[i]; if (id) { const q = bAt(S, i); return (q.team === team || q.team === NOBODY) && street(q, i) ? .5 : 0; } if (S.rail[i]) return 2.5; const t = S._.terr[i]; return t === ROCK || t === SEA || t === MOUNT ? 0 : t === SNOW ? 1.3 : t === WATER ? 6 : t === FORD ? 3 : t === FOREST ? 1.7 : 1; };
   f.min = .2; if (!f(a) || !f(b) || geo.isle[a] !== geo.isle[b]) return null; const p = astar(a, b, f); if (!p) return null;
@@ -274,7 +280,7 @@ function buildRoad(S, team, plan) {
   for (const i of plan.tiles) { S.road[i] = PLANNED; S.rteam[i] = team; S.rprog[i] = 0; S._.dirty.push(i); S._.todo.add(i); } gang(S, '', plan.tiles); return true;
 }
 const wayAt = (S, i) => S.road[i] === BUILT || (S.rail[i] && S.rail[i].s === BUILT), wayTeam = (S, i) => S.road[i] === BUILT ? S.rteam[i] : S.rail[i] ? S.rail[i].t : -1;
-function breakWay(S, i, by) { const foe = wayTeam(S, i), both = S.road[i] === BUILT, q = S.rail[i], what = q && q.s === BUILT ? 'railway' : 'road'; if (both) setRoad(S, i, alive(S, S.rteam[i]) ? BROKEN : 0); if (q && q.s === BUILT) { if (alive(S, q.t)) { q.s = BROKEN; q.p = 0; } else delete S.rail[i]; S._.dirty.push(i); S.tl = 0; } S.teams[by].cut++; return [foe, what]; }
+function breakWay(S, i, by) { const foe = wayTeam(S, i); if (pals(S, foe, by)) return [foe, 'road']; const both = S.road[i] === BUILT, q = S.rail[i], what = q && q.s === BUILT ? 'railway' : 'road'; if (both) setRoad(S, i, alive(S, S.rteam[i]) ? BROKEN : 0); if (q && q.s === BUILT) { if (alive(S, q.t)) { q.s = BROKEN; q.p = 0; } else delete S.rail[i]; S._.dirty.push(i); S.tl = 0; } S.teams[by].cut++; return [foe, what]; }
 function setRoad(S, i, v) { if (v === PLANNED || v === BROKEN) S._.todo.add(i); S.road[i] = v; S.rprog[i] = 0; S._.dirty.push(i); S.tl = 0; }
 
 // ---------- buildings ----------
@@ -286,9 +292,11 @@ function canPlace(S, team, type, tx, ty) {
   let near = false; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (ty + y) * W + tx + x, t = S._.terr[i]; if (soaked(t)) return 'Not on water'; if (t === MOUNT) return 'Too steep to build on'; if (S.wall[i]) return 'Not on a wall'; if (S._.bmap[i]) return 'Something is already here'; if (S._.reach[i] || N8.slice(0, 4).some(([a, b]) => S._.reach[i + a + b * W])) near = true; if (type !== 'depot' && S.road[i]) return 'A road runs through here'; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (S.rail[(ty + y) * W + tx + x]) return 'A railway runs through here';
   if (!near) return 'Cannot be reached';
-  if (type === 'hq') { const c = S.teams[team].land; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (LAND[(ty + y) * W + tx + x] !== c) return 'Must be in your own country'; if (geo.size[geo.isle[ty * W + tx]] < 2500) return 'This island is too small'; if (S.b.some(b => dist(b.x / T, b.y / T, tx + w / 2, ty + h / 2) < (prize(b) ? 6 : 55))) return 'Too close to another place'; return ''; }
+  const touching = b => Math.max(b.tx - tx - w, tx - b.tx - b.w, b.ty - ty - h, ty - b.ty - b.h) < 1;
+  if (type === 'hq') { const c = S.teams[team].land; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (LAND[(ty + y) * W + tx + x] !== c) return 'Must be in your own country'; if (geo.size[geo.isle[ty * W + tx]] < 2500) return 'This island is too small'; if (S.b.some(b => prize(b) && !S.teams[team].ai ? touching(b) : dist(b.x / T, b.y / T, tx + w / 2, ty + h / 2) < (prize(b) ? 6 : 55))) return 'Too close to another place'; return ''; }
   const X = (tx + w / 2) * T, Y = (ty + h / 2) * T;
   if (type === 'harbour' && !dockOf(S, tx, ty)) return 'Must stand by the open sea'; if (type === 'nest' && S.b.filter(b => b.team === team && b.type === 'nest').length >= NEST.most) return 'You have ' + NEST.most + ' emplacements already';
+  if (!S.teams[team].ai) { const b = S.b.find(b => touching(b) && (b.team === team || b.team === NOBODY || b.seen || team)); return b ? 'Too close to ' + (b.type === 'hq' && b.team === team ? 'your headquarters' : foes(S, b.team, team) && b.team !== NOBODY ? 'the enemy' : label(b)) : ''; } // the player only has to leave one tile between buildings; the others space theirs out
   const long = type === 'station' || type === 'hub' || type === 'harbour' || type === 'airbase' || type === 'silo' || type === 'heavy' || type === 'site' || type === 'sam' || type === 'nest';
   for (const b of S.b) if (long || wide(b) || b.type === 'nest') { // long buildings go by the gap between the walls
     const gap = Math.max(b.tx - tx - w, tx - b.tx - b.w, b.ty - ty - h, ty - b.ty - b.h); if ((b.team === team || b.team === NOBODY) && gap < (type === 'aa' || type === 'nest' || b.type === 'nest' ? 1 : 2)) return 'Too close to ' + (b.type === 'hq' ? 'your headquarters' : label(b)); if (b.team !== team && b.team !== NOBODY && gap < (type === 'nest' ? 3 : 6) && (team || b.seen)) return 'Too close to the enemy';
@@ -337,8 +345,10 @@ function claim(S, b, t) {
   say(S, t, b.name + ' is yours' + (got >= 1 ? ': ' + Math.round(got) + ' rations found' : ''), b.x, b.y, 'good'); ev(S, 'food', { x: b.x, y: b.y, n: Math.round(got), team: t });
 }
 function town(S, b, dt) {
-  const n = new Array(TEAMS).fill(0); let t = -1, sides = 0; for (const u of S.u) if (u.type === 'rifles' && u.hp > 0 && dist(u.x, u.y, b.x, b.y) < TOWN.reach + (b.city ? 32 : 0)) { if (!n[u.team]++) sides++; t = u.team; }
+  const n = new Array(TEAMS).fill(0); for (const u of S.u) if (u.type === 'rifles' && u.hp > 0 && dist(u.x, u.y, b.x, b.y) < TOWN.reach + (b.city ? 32 : 0)) n[pals(S, u.team, b.team) ? b.team : u.team]++;
+  const on = n.map((v, i) => v ? i : -1).filter(i => i >= 0).sort((a, c) => n[c] - n[a]), sides = on.some(a => on.some(c => foes(S, a, c))) ? 2 : Math.min(1, on.length); let t = on.length ? on[0] : -1; // allies hold a town for each other
   if (sides > 1 || (truce(S) && b.team !== NOBODY && t !== b.team)) t = -1; // two sides in the streets: nobody holds it
+  if (b.rz > S.t - 1) return; if (b.fire) b.fire = Math.max(0, b.fire - dt / 20); // being burned down: nobody can claim it meanwhile
   if (t >= 0 && t !== b.team) { if (b.cby !== t) { b.cby = t; b.cp = 0; } if (!b.cp && b.team === 0) alarm(S, 0, 't' + b.id, TNAME[t] + ' is taking ' + its(b), b.x, b.y, 20); b.cp += dt * (.5 + Math.min(n[t], 3) * .5) / (b.team === NOBODY ? TOWN.claim : TOWN.seize * (b.city ? 1.6 : 1)); if (b.cp >= 1) claim(S, b, t); return; }
   if (t >= 0 || !sides) b.cp = Math.max(0, b.cp - dt / 6);
   if (b.type === 'well') { if (b.team !== NOBODY) b.oil = Math.min(WELL.cap, b.oil + WELL.rate * dt); return; }
@@ -378,7 +388,7 @@ function untrain(S, team, k) { const q = S.teams[team].queue; if (q[k]) { if (q[
 function order(S, u, o) {
   if (u.type === 'convoy' || u.type === 'train' || (u.flee && S.teams[u.team].ai)) return; if (o.k !== 'ride') u.ride = null; u.ord = o; u.wait = 0; u.dash = null; u.post = null; if (u.sentry) { u.sentry.q = 0; if (o.k === 'move' && !o.port) { u.sentry.x = o.x; u.sentry.y = o.y; } } if (u.flee) { u.flee = 0; u.nerve = S.t + 10; }
   if (o.k === 'move' || o.k === 'back' || o.k === 'ride') route(S, u, o.x, o.y);
-  else if (o.k === 'nest' || o.k === 'pack' || o.k === 'board' || o.k === 'land' || o.k === 'lay') { u.wait = 0; const z = o.k === 'board' && quay(S, byId(S, o.id)); if (z) route(S, u, z.x + (rnd(S) - .5) * 70, z.y + z.h * 8 + 14); else route(S, u, o.x, o.y); }
+  else if (o.k === 'nest' || o.k === 'pack' || o.k === 'raze' || o.k === 'board' || o.k === 'land' || o.k === 'lay') { u.wait = 0; const z = o.k === 'board' && quay(S, byId(S, o.id)); if (z) route(S, u, z.x + (rnd(S) - .5) * 70, z.y + z.h * 8 + 14); else route(S, u, o.x, o.y); }
   else if (o.k === 'sab') { if (o.i !== undefined) route(S, u, cx(o.i), cy(o.i)); else { const b = byId(S, o.id); if (b) route(S, u, b.x, b.y + b.h * 8 + 10); } }
 }
 function orderGroup(S, us, x, y) {
@@ -421,6 +431,55 @@ function fallBack(S, u) {
   if (best) { const a = (u.id * 2.4) % 6.28; order(S, u, { k: 'back', x: best.x + Math.cos(a) * 44, y: best.y + 14 + Math.sin(a) * 34 }); }
 }
 
+// ---------- alliances ----------
+// Nations in the same bloc (A.bl) do not fight, see what the others see, and pass through each other's gates. What one thinks of another (A.op) falls
+// with every hit it takes from it and rises with gifts and with blows against its enemy. Betrayal (A.bet) is remembered by everyone.
+const PACT = { join: 15, gift: 100, thanks: 16, every: 30, ask: 120 };
+function pals(S, a, b) { if (a === b) return false; const A = S.teams[a], B = S.teams[b]; return !!A && !!B && !!A.bl && A.bl === B.bl; }
+function foes(S, a, b) { return a !== b && !pals(S, a, b); }
+const opOf = (S, t) => S.teams[t].op || (S.teams[t].op = new Array(TEAMS).fill(0)), bloc = (S, t) => S.teams[t].bl ? S.teams.map((A, k) => k).filter(k => S.teams[k].bl === S.teams[t].bl) : [t], standing = S => S.teams.filter(A => !A.out).length;
+const mood = (S, i, j, d) => { const o = opOf(S, i); o[j] = clamp(o[j] + d, -100, 70); };
+function grudge(S, i, by, d) { if (!S.teams[i] || !S.teams[by] || i === by) return; mood(S, i, by, -d * .03); for (let k = 0; k < TEAMS; k++) if (k !== by && k !== i && S.teams[k].foe === i) mood(S, k, by, d * .012); }
+const shared = (S, i, j) => S.teams.findIndex((A, k) => k !== i && k !== j && !A.out && opOf(S, i)[k] < -12 && opOf(S, j)[k] < -12); // someone both of them are fighting
+function opinion(S, i, j) { const A = S.teams[i]; return Math.round((hash(i, j, S.seed) - .5) * 20) + opOf(S, i)[j] + (shared(S, i, j) >= 0 ? 18 : 0) - (A.foe === j ? 14 : 0) - (S.teams[j].bet || 0) * 28; }
+const pactMax = S => Math.max(2, standing(S) >> 1);
+function noPact(S, a, b, asked) { // why b will not join a, or ''
+  if (a === b || !S.teams[b] || S.teams[b].out || S.teams[a].out) return 'They are out of the war'; if (pals(S, a, b)) return 'You are allies already'; if (standing(S) < 3) return 'Only one of you can be left'; const X = bloc(S, a), Y = bloc(S, b), m = pactMax(S);
+  if (X.length + Y.length > m) return 'An alliance can hold ' + m + ' nations at most now'; if (S.free) return '';
+  for (const k of Y) if (S.teams[k].ai && !(asked && k === b) && opinion(S, k, a) < (k === b ? PACT.join : 0)) return k === b ? TNAME[b] + ' does not trust you enough' : TNAME[k] + ', their ally, is against it';
+  for (const k of X) if (k !== a && S.teams[k].ai && opinion(S, k, b) < -12) return TNAME[k] + ', your ally, is against it'; return '';
+}
+function calm(S) { // whoever was fighting a new ally stops
+  for (const A of S.teams) A.ask = pals(S, 0, S.teams.indexOf(A)) ? 0 : A.ask; S.teams.forEach((A, t) => { if (A.ai && A.foe >= 0 && pals(S, t, A.foe)) { A.foe = -1; A.sites = null; if (A.mode === 'attack') A.mode = 'gather'; A.goal = 0; } });
+  const ours = (t, id) => { const q = id && byId(S, id); return !!q && pals(S, t, q.team); };
+  for (const u of S.u) { if (ours(u.team, u.tgt)) u.tgt = 0; if (u.ord && (ours(u.team, u.ord.id) && u.ord.k !== 'board' || u.ord.i !== undefined && wayAt(S, u.ord.i) && pals(S, u.team, wayTeam(S, u.ord.i)))) { u.ord = null; u.path = []; } }
+  for (const b of S.b) if (b.goal && (ours(b.team, b.goal) || ours(b.team, b.goal.id))) b.goal = 0; for (const p of S.pl) { const q = p.foe && S.pl.find(z => z.id === p.foe); if (q && pals(S, p.team, q.team)) p.foe = 0; if (p.m && p.m.k !== 'drop' && ours(p.team, p.m.id)) { p.m = null; if (p.st === 'fly') p.st = 'back'; } } S.tv = 0;
+}
+const listing = L => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1], who = k => k ? TNAME[k] : 'You';
+function pact(S, a, b, asked) {
+  const e = noPact(S, a, b, asked); if (e) return e; const X = bloc(S, a), Y = bloc(S, b), id = S.teams[a].bl || S.teams[b].bl || S.id++; for (const k of X.concat(Y)) { S.teams[k].bl = id; S.teams[k].ask = 0; } mood(S, a, b, 12); mood(S, b, a, 12); calm(S);
+  const all = X.concat(Y); if (all.includes(0)) say(S, 0, 'You are now allied with ' + listing(all.filter(k => k && !(X.includes(0) ? X : Y).includes(k)).map(who)), undefined, undefined, 'good'); else say(S, 0, listing(all.map(who)) + ' have formed an alliance'); won(S); return '';
+}
+function gift(S, a, b) { // resources go to their headquarters
+  const h = hq(S, a), g = hq(S, b); if (!h || !g || a === b) return 'They are out of the war'; if (h.stock < PACT.gift) return 'Not enough resources: a gift is ' + PACT.gift; h.stock -= PACT.gift; if (S.free) h.stock = 9e4; g.stock += PACT.gift; mood(S, b, a, PACT.thanks); return '';
+}
+function betray(S, a, b) { // a turns on b, and every other ally takes the side it trusts more
+  if (!pals(S, a, b)) return 'You are not allies'; const L = bloc(S, a), X = [a], Y = [b]; S.teams[a].bet = (S.teams[a].bet || 0) + 1; mood(S, b, a, -60);
+  for (const k of L) if (k !== a && k !== b) (S.teams[k].ai && opinion(S, k, a) > opinion(S, k, b) ? X : Y).push(k); for (const k of Y) if (k !== b) mood(S, k, a, -30);
+  for (const G of [X, Y]) { const id = G.length > 1 ? S.id++ : 0; for (const k of G) { S.teams[k].bl = id; S.teams[k].turn = 0; } } S.tv = 0; const A = S.teams[a]; if (A.ai) { A.foe = b; A.sites = null; }
+  const n = X.includes(0) ? X : Y; if (a === 0) { const f = X.filter(k => k), g = Y.slice(1); say(S, 0, 'You betrayed ' + TNAME[b] + (g.length ? '. ' + listing(g.map(who)) + (g.length > 1 ? ' stand' : ' stands') + ' with them' : f.length ? '. ' + listing(f.map(who)) + (f.length > 1 ? ' stay' : ' stays') + ' with you' : '')); }
+  else if (L.includes(0)) { const h = hq(S, a); say(S, 0, TNAME[a] + (b ? ' has betrayed ' + TNAME[b] + (n === Y ? ' and you' : '') : ' has betrayed you'), h && b === 0 ? h.x : undefined, h && b === 0 ? h.y : undefined, 'bad'); } else say(S, 0, TNAME[a] + ' has betrayed ' + TNAME[b]); ev(S, 'betray', { a, b }); return '';
+}
+function won(S) { if (!S.over && !S.free && !S.teams[0].out && S.teams.every((A, k) => !k || A.out || pals(S, 0, k))) { S.over = 1; ev(S, 'over', {}); } }
+function courts(S, dt) { // what the other nations do about it
+  if ((S.tc = (S.tc === undefined ? PACT.every : S.tc) - dt) > 0) return; S.tc = PACT.every; const T_ = S.teams.map((A, t) => t).filter(t => !S.teams[t].out);
+  for (const i of T_) { S.teams[i].bet = Math.max(0, (S.teams[i].bet || 0) - PACT.every / 900); const o = opOf(S, i); for (const j of T_) if (j !== i) { const to = pals(S, i, j) ? 25 : 0; o[j] += clamp(to - o[j], -1, 1); } }
+  for (const i of T_) { const A = S.teams[i]; if (!A.ai) continue; if (A.ask && S.t - A.ask > PACT.ask) A.ask = 0; if (!A.bl) { A.turn = 0; continue; }
+    const M = bloc(S, i).filter(j => j !== i); if (rnd(S) < .025) mood(S, i, M[rnd(S) * M.length | 0], -45); const j = M.sort((a, b) => opinion(S, i, a) - opinion(S, i, b))[0]; // ambition now and then
+    if (opinion(S, i, j) >= -8) { A.turn = 0; continue; } if (!A.turn) { A.turn = S.t; if (j === 0) say(S, 0, TNAME[i] + ' is losing faith in you. A gift may help', undefined, undefined, 'bad'); } else if (S.t - A.turn > 75) { betray(S, i, j); return; } }
+  if (S.t < S.setup + 120) return; const L = T_.filter(t => S.teams[t].ai); if (!L.length) return; const i = L[rnd(S) * L.length | 0], A = S.teams[i]; let best = -1, bs = 9; for (const j of T_) if (foes(S, i, j)) { const v = opinion(S, i, j) + rnd(S) * 8; if (v > bs) { bs = v; best = j; } } if (best < 0) return;
+  if (best === 0) { if (bs >= 18 && !A.ask && S.t - (A.asked || -999) > 300 && !noPact(S, 0, i, true)) { A.ask = A.asked = S.t; say(S, 0, TNAME[i] + ' offers you an alliance (0)', undefined, undefined, 'good'); } } else if (opinion(S, best, i) >= 6 && bloc(S, i).length + bloc(S, best).length <= 3 && !bloc(S, i).concat(bloc(S, best)).includes(0)) pact(S, i, best, true);
+}
 // ---------- seeing ----------
 function look(S) {
   if (S.free) S._.vis[0].fill(1);
@@ -431,17 +490,18 @@ function look(S) {
     for (const p of S.pl) if (p.team === t && p.alt > .5) mark(p.x, p.y, 8);
     for (const b of S.b) if (b.team === t) mark(b.x, b.y, b.built ? b.type === 'hq' ? 10 : b.hub ? 17 : b.st ? 10 : b.type === 'town' ? 7 : b.type === 'well' ? 5 : 8 : 3);
   }
+  for (const k of new Set(S.teams.map(A => A.bl || 0))) if (k) { const L = S.teams.map((A, t) => t).filter(t => S.teams[t].bl === k), all = S._.vis[L[0]]; for (const t of L.slice(1)) { const o = S._.vis[t]; for (let i = 0; i < N; i++) if (o[i]) all[i] = 1; } for (const t of L.slice(1)) S._.vis[t].set(all); } // allies see what their allies see
   const v = S._.vis[0];
-  for (const b of S.b) if (b.team && b.team !== NOBODY && !b.seen && tilesOf(b).some(i => v[i])) { b.seen = true; redraw(S, b); if (!S.free) say(S, 0, TNAME[b.team] + ' ' + kindOf(b) + ' found', b.x, b.y, 'good'); }
+  for (const b of S.b) if (b.team && b.team !== NOBODY && !b.seen && tilesOf(b).some(i => v[i])) { b.seen = true; redraw(S, b); if (!S.free && !pals(S, 0, b.team)) say(S, 0, TNAME[b.team] + ' ' + kindOf(b) + ' found', b.x, b.y, 'good'); }
   for (let i = 0; i < N; i++) { const own = S.rteam[i] === 0 && S.road[i]; if ((v[i] || own) && S.seen[i] !== S.road[i]) { S.seen[i] = S.road[i] === PLANNED && !own ? 0 : S.road[i]; S._.dirty.push(i); } }
   for (const k in S.rail) { const q = S.rail[k], own = q.t === 0; if ((v[k] || own) && q.k !== q.s) { q.k = q.s === PLANNED && !own ? 0 : q.s; S._.dirty.push(+k); } }
   for (const k in S.wall) { const q = S.wall[k]; if (v[k] || q.t === 0) q.k = q.s === PLANNED && q.t ? 0 : q.s; }
   for (let i = 0; i < N; i++) if (v[i] && S.trs[i] !== S.tr[i] && (S.tr[i] === DUG || !S.tr[i])) { S.trs[i] = S.tr[i]; S._.dirty.push(i); }
-  for (const u of S.u) if (u.type === 'sub') { let on = false; for (const e of S.u) if (e.team !== u.team && isShip(e) && dist(u.x, u.y, e.x, e.y) < (e.type === 'destroyer' ? 235 : 75)) { on = true; break; } if (!on) for (const p of S.pl) if (p.team !== u.team && p.alt > .5 && dist(u.x, u.y, p.x, p.y) < 90) { on = true; break; } u.det = on ? 1 : Math.max(0, u.det - .12); } // submarines: destroyers hear them, planes see them from above
+  for (const u of S.u) if (u.type === 'sub') { let on = false; for (const e of S.u) if (foes(S, e.team, u.team) && isShip(e) && dist(u.x, u.y, e.x, e.y) < (e.type === 'destroyer' ? 235 : 75)) { on = true; break; } if (!on) for (const p of S.pl) if (foes(S, p.team, u.team) && p.alt > .5 && dist(u.x, u.y, p.x, p.y) < 90) { on = true; break; } u.det = on ? 1 : Math.max(0, u.det - .12); } // submarines: destroyers hear them, planes see them from above
   for (const u of S.u) if (u.type === 'commandos') {
     const wood = S._.terr[tileAt(u.x, u.y)] === FOREST; let on = false;
-    for (const e of S.u) if (e.team !== u.team) { const r = (e.type === 'rifles' ? 4.6 : e.type === 'commandos' ? 5 : 2) * (wood ? .55 : 1) * T; if (dist(u.x, u.y, e.x, e.y) < r) { on = true; break; } }
-    if (!on) for (const b of S.b) if (b.team !== u.team && b.built && b.team !== NOBODY && dist(u.x, u.y, b.x, b.y) < (b.type === 'hq' ? 6 : 2.2) * T) { on = true; break; }
+    for (const e of S.u) if (foes(S, e.team, u.team)) { const r = (e.type === 'rifles' ? 4.6 : e.type === 'commandos' ? 5 : 2) * (wood ? .55 : 1) * T; if (dist(u.x, u.y, e.x, e.y) < r) { on = true; break; } }
+    if (!on) for (const b of S.b) if (foes(S, b.team, u.team) && b.built && b.team !== NOBODY && dist(u.x, u.y, b.x, b.y) < (b.type === 'hq' ? 6 : 2.2) * T) { on = true; break; }
     u.det = on ? 1 : Math.max(0, u.det - .25);
   }
 }
@@ -455,14 +515,14 @@ const steel = (e, k) => isShip(e) ? k > 1 ? 1.3 : k * .45 : e.type === 'tank' ||
 const cover = (S, e) => isShip(e) || e.type === 'convoy' || e.type === 'tank' || e.type === 'train' ? 1 : coverAt(S, tileAt(e.x, e.y));
 // A side that loses its headquarters is out: its men go home and its towns stand empty.
 function knockOut(S, t, by) {
-  const A = S.teams[t]; A.out = true; A.queue = []; for (const u of S.u) if (u.team === t) u.hp = 0; S.ch = S.ch.filter(c => c.team !== t); S.sh = S.sh.filter(q => q.team !== t); S.ms = S.ms.filter(q => q.team !== t); S.to = S.to.filter(q => q.team !== t); S.sm = (S.sm || []).filter(q => q.team !== t); S.lb = S.lb.filter(q => q.team !== t); S.mn = S.mn.filter(q => q.team !== t); S.pl = S.pl.filter(p => p.team !== t); S.bo = S.bo.filter(q => q.team !== t);
+  const A = S.teams[t]; A.out = true; A.bl = 0; A.queue = []; for (const u of S.u) if (u.team === t) u.hp = 0; S.ch = S.ch.filter(c => c.team !== t); S.sh = S.sh.filter(q => q.team !== t); S.ms = S.ms.filter(q => q.team !== t); S.to = S.to.filter(q => q.team !== t); S.sm = (S.sm || []).filter(q => q.team !== t); S.lb = S.lb.filter(q => q.team !== t); S.mn = S.mn.filter(q => q.team !== t); S.pl = S.pl.filter(p => p.team !== t); S.bo = S.bo.filter(q => q.team !== t);
   for (const b of S.b) if (b.team === t && prize(b)) { b.team = NOBODY; b.up = false; b.seen = true; b.cp = 0; b.linked = false; b.work = false; b.food = b.built && b.type === 'town' ? TOWN.cellar / 2 : 0; b.built = true; b.prog = 1; b.paid = true; }
   for (const k in S.wall) if (S.wall[k].t === t) delete S.wall[k]; for (const b of S.b) if (b.team === t) redraw(S, b); S.b = S.b.filter(b => b.team !== t); mapB(S); for (let i = 0; i < N; i++) { if (S.rteam[i] === t && (S.road[i] === PLANNED || S.road[i] === BROKEN)) setRoad(S, i, 0); if (S.trt[i] === t && S.tr[i] === 1) S.tr[i] = 0; } for (const i in S.rail) if (S.rail[i].t === t && S.rail[i].s !== BUILT) { delete S.rail[i]; S._.dirty.push(+i); }
-  if (t === 0) S.over = 2; else { say(S, 0, TNAME[t] + ' is out of the war', undefined, undefined, 'good'); ev(S, 'out', { team: t, by }); if (S.teams.every((q, k) => !k || q.out)) S.over = 1; } if (S.over) ev(S, 'over', {});
+  if (t === 0) S.over = 2; else { say(S, 0, TNAME[t] + ' is out of the war', undefined, undefined, 'good'); ev(S, 'out', { team: t, by }); won(S); } if (S.over) ev(S, 'over', {});
 }
 function hurt(S, e, d, by) {
   if (S.free && e.type === 'hq' && e.hp - d < 1) { e.hp = e.max; return; } // creative mode goes on for ever
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || pals(S, e.team, by)) return; grudge(S, e.team, by, d);
   if (e.w) {
     e.hp -= d; e.hitT = S.t; if (e.type === 'hq') alarm(S, e.team, 'hq', 'Your headquarters is under attack', e.x, e.y, 20); else alarm(S, e.team, 'd' + e.id, label(e) + ' is under attack', e.x, e.y, 20);
     if (e.hp <= 0 && prize(e)) { ev(S, 'boom', { x: e.x, y: e.y, big: 2 }); say(S, e.team, e.name + ' was wrecked and abandoned', e.x, e.y, 'bad'); say(S, by, e.name + ' was wrecked and abandoned', e.x, e.y, 'good'); e.team = NOBODY; if (e.city) { shrink(S, e); e.city = false; e.max = 260; e.cap = e.kind === 'works' ? 90 : TOWN.cap; } e.up = false; e.hp = e.max; e.stock = 0; e.oil = 0; e.cp = 0; e.linked = false; S.tl = 0; return; }
@@ -497,7 +557,7 @@ function findTarget(S, u) {
   if (truce(S)) return null;
   const R = RANGE[u.type], shy = u.type === 'commandos' && !u.det && !u.rev; let best = null, bd = 1e9;
   for (const e of S.u) { if (e.team === u.team || e.hp <= 0 || (isShip(e) && u.type !== 'tank')) continue; if (shy && e.type !== 'convoy' && e.type !== 'engineers') continue; let d = dist(u.x, u.y, e.x, e.y); if (d > R || !canSee(S, u.team, e)) continue; if (e.type === 'convoy') d *= u.type === 'commandos' ? .4 : 1.1; if (e.type === 'engineers') d *= 1.2; if (e.id === u.tgt) d *= .8; if (d < bd) { bd = d; best = e; } }
-  if (!best && !shy && u.type !== 'engineers') for (const b of S.b) if (b.team !== u.team && !prize(b)) { const d = dist(u.x, u.y, b.x, b.y) - b.w * 6; if (d < R && d < bd) { bd = d; best = b; } }
+  if (!best && !shy && u.type !== 'engineers') for (const b of S.b) if (foes(S, b.team, u.team) && !prize(b)) { const d = dist(u.x, u.y, b.x, b.y) - b.w * 6; if (d < R && d < bd) { bd = d; best = b; } }
   return best;
 }
 function shoot(S, u, e, dt, k) {
@@ -564,7 +624,7 @@ function sabotage(S, u, o, dt) {
 }
 function blow(S, c) {
   const by = c.team; ev(S, 'boom', { x: c.x, y: c.y, big: c.id ? 2 : 1 });
-  if (c.id) { const b = byId(S, c.id); if (b && b.team !== by && b.team !== NOBODY) { const foe = b.team, l = Math.min(b.stock, b.type === 'hq' ? 80 : 70); b.stock -= l; const g = b.fuel + b.oil, what = [l > 1 && Math.round(l) + ' resources', g > 1 && Math.round(g) + (b.fuel > 1 ? ' fuel' : ' oil')].filter(Boolean).join(' and '); b.fuel = b.oil = 0; say(S, by, 'Charge blown' + (what && ': ' + what + ' burned'), b.x, b.y, 'good'); say(S, foe, 'Sabotage at ' + (b.type === 'well' ? its(b) : label(b)) + (what && ': ' + what + ' burned'), b.x, b.y, 'bad'); hurt(S, b, b.type === 'hq' ? 180 : 140, by); } }
+  if (c.id) { const b = byId(S, c.id); if (b && foes(S, b.team, by) && b.team !== NOBODY) { const foe = b.team, l = Math.min(b.stock, b.type === 'hq' ? 80 : 70); b.stock -= l; const g = b.fuel + b.oil, what = [l > 1 && Math.round(l) + ' resources', g > 1 && Math.round(g) + (b.fuel > 1 ? ' fuel' : ' oil')].filter(Boolean).join(' and '); b.fuel = b.oil = 0; say(S, by, 'Charge blown' + (what && ': ' + what + ' burned'), b.x, b.y, 'good'); say(S, foe, 'Sabotage at ' + (b.type === 'well' ? its(b) : label(b)) + (what && ': ' + what + ' burned'), b.x, b.y, 'bad'); hurt(S, b, b.type === 'hq' ? 180 : 140, by); } }
   else if (wayAt(S, c.i)) { const [foe, w] = breakWay(S, c.i, by); say(S, by, 'Enemy ' + w + ' cut', c.x, c.y, 'good'); say(S, foe, (w === 'road' ? 'Road' : 'Railway') + ' cut by commandos. Engineers will repair it', c.x, c.y, 'bad'); }
   for (const u of S.u) if (u.team !== by) { const d = dist(u.x, u.y, c.x, c.y); if (d < 36) hurt(S, u, 65 * steel(u, 2.4), by); }
 }
@@ -576,17 +636,17 @@ function artillery(S, u, dt) {
   const o = u.ord; u.cool = Math.max(0, u.cool - dt); let b = null;
   if (o && o.k === 'shell') { b = byId(S, o.id); if (!b || b.team === u.team) { u.ord = null; u.path = []; b = null; } else if (dist(u.x, u.y, b.x, b.y) > RANGE.artillery - 12) { u.set = 2; if (!u.path.length) { if ((u.wait -= dt) > 0) return; u.wait = 1; if (!route(S, u, b.x, b.y)) { u.ord = null; return; } } walk(S, u, dt); return; } else u.path = []; }
   else if (o) { u.set = 2; if (walk(S, u, dt)) u.ord = null; return; }
-  if (!b && !truce(S)) { let bd = RANGE.artillery; for (const q of S.b) if (q.team !== u.team && isBase(q) && (u.team || q.seen)) { const d = dist(u.x, u.y, q.x, q.y) - (q.fort ? 60 : 0); if (d < bd && dist(u.x, u.y, q.x, q.y) < RANGE.artillery) { bd = d; b = q; } } }
+  if (!b && !truce(S)) { let bd = RANGE.artillery; for (const q of S.b) if (foes(S, q.team, u.team) && isBase(q) && (u.team || q.seen)) { const d = dist(u.x, u.y, q.x, q.y) - (q.fort ? 60 : 0); if (d < bd && dist(u.x, u.y, q.x, q.y) < RANGE.artillery) { bd = d; b = q; } } }
   u.aimB = b ? b.id : 0; if (!b) return; u.dir = Math.atan2(b.y - u.y, b.x - u.x); if ((u.set = Math.max(0, (u.set || 0) - dt)) > 0 || u.cool > 0 || dist(u.x, u.y, b.x, b.y) < GUN.min) return;
   if (u.sup < GUN.shell) return; u.sup -= GUN.shell; u.cool = GUN.every; u.fire = .3; u.hot = Math.max(u.hot, 2);
   const l = dist(u.x, u.y, b.x, b.y), T0 = .5 + l / 230; S.sh.push({ x: u.x, y: u.y, tx: b.x + (rnd(S) - .5) * 34, ty: b.y + (rnd(S) - .5) * 28, t: T0, l: T0, team: u.team, id: b.id }); ev(S, 'gun', { x: u.x, y: u.y, dir: u.dir, team: u.team });
 }
 function shellHit(S, q) {
   ev(S, 'boom', { x: q.tx, y: q.ty, big: q.big ? 2 : 1, shell: 1 }); const b = byId(S, q.id); blast(S, q.tx, q.ty, q.splash || (q.big ? BIG.splash : 26), q.dmg || (q.big ? 170 : 55), q.team);
-  for (const u of S.u) if (u.team !== q.team && dist(u.x, u.y, q.tx, q.ty) < (q.splash || (q.big ? BIG.splash : GUN.splash))) hurt(S, u, (q.dmg || (q.big ? 60 : 24)) * cover(S, u) * steel(u, 2), q.team);
-  if (b && b.w && b.team !== q.team && b.team !== NOBODY) hurt(S, b, (q.dmg || (q.big ? BIG.dmg : GUN.dmg)) * (b.type === 'hq' ? .5 : 1), q.team);
-  if (q.big && !q.id) { const i = tileAt(q.tx, q.ty); for (const b of S.b.slice()) if (b.team !== q.team && b.team !== NOBODY && Math.abs(q.tx - b.x) < b.w * 8 && Math.abs(q.ty - b.y) < b.h * 8) { hurt(S, b, BIG.dmg * (b.type === 'hq' ? .5 : 1), q.team); if (S.over) return; }
-    if (wayAt(S, i) && wayTeam(S, i) !== q.team) { const [foe, w] = breakWay(S, i, q.team); say(S, foe, 'A shell cut your ' + w + '. Engineers will repair it', q.tx, q.ty, 'bad'); say(S, q.team, 'Enemy ' + w + ' cut', q.tx, q.ty, 'good'); } }
+  for (const u of S.u) if (foes(S, u.team, q.team) && dist(u.x, u.y, q.tx, q.ty) < (q.splash || (q.big ? BIG.splash : GUN.splash))) hurt(S, u, (q.dmg || (q.big ? 60 : 24)) * cover(S, u) * steel(u, 2), q.team);
+  if (b && b.w && foes(S, b.team, q.team) && b.team !== NOBODY) hurt(S, b, (q.dmg || (q.big ? BIG.dmg : GUN.dmg)) * (b.type === 'hq' ? .5 : 1), q.team);
+  if (q.big && !q.id) { const i = tileAt(q.tx, q.ty); for (const b of S.b.slice()) if (foes(S, b.team, q.team) && b.team !== NOBODY && Math.abs(q.tx - b.x) < b.w * 8 && Math.abs(q.ty - b.y) < b.h * 8) { hurt(S, b, BIG.dmg * (b.type === 'hq' ? .5 : 1), q.team); if (S.over) return; }
+    if (wayAt(S, i) && foes(S, wayTeam(S, i), q.team)) { const [foe, w] = breakWay(S, i, q.team); say(S, foe, 'A shell cut your ' + w + '. Engineers will repair it', q.tx, q.ty, 'bad'); say(S, q.team, 'Enemy ' + w + ' cut', q.tx, q.ty, 'good'); } }
 }
 // ---------- heavy guns ----------
 // Dug in for good. Told what to hit, a building or a spot on the ground, they keep at it; told nothing, they take the nearest enemy base they know of.
@@ -598,7 +658,7 @@ function fireOnce(S, b, m) { const e = aimHeavy(S, b, m); if (!e) b.once = 1; re
 const spent = b => { if (b.once) { b.once = 0; b.goal = 0; b.spot = null; } };
 function heavy(S, b, dt) {
   b.cool = Math.max(0, b.cool - dt); let q = b.goal ? byId(S, b.goal) : null; if (b.goal && (!q || q.team === b.team || q.team === NOBODY || (!q.w && (q.hp <= 0 || !canSee(S, b.team, q) || reachOf(b, q.x, q.y))))) { b.goal = 0; q = null; } b.now = 0;
-  if (!q && !b.spot) { let bd = BIG.range; for (const z of S.b) if (z.team !== b.team && isBase(z) && (b.team || z.seen)) { const d = dist(b.x, b.y, z.x, z.y); if (d < bd && d > BIG.min) { bd = d; q = z; } } for (const z of S.u) if (isShip(z) && z.team !== b.team && canSee(S, b.team, z)) { const d = dist(b.x, b.y, z.x, z.y) * .8; if (d < bd && d > BIG.min) { bd = d; q = z; } } } if (!q && !b.spot) return;
+  if (!q && !b.spot) { let bd = BIG.range; for (const z of S.b) if (foes(S, z.team, b.team) && isBase(z) && (b.team || z.seen)) { const d = dist(b.x, b.y, z.x, z.y); if (d < bd && d > BIG.min) { bd = d; q = z; } } for (const z of S.u) if (isShip(z) && foes(S, z.team, b.team) && canSee(S, b.team, z)) { const d = dist(b.x, b.y, z.x, z.y) * .8; if (d < bd && d > BIG.min) { bd = d; q = z; } } } if (!q && !b.spot) return;
   const x = q ? q.x : b.spot[0], y = q ? q.y : b.spot[1], t = turnTo(b.aim || 0, Math.atan2(y - b.y, x - b.x)); b.now = q ? q.id : -1; b.aim = (b.aim || 0) + clamp(t, -.5 * dt, .5 * dt); if (Math.abs(t) > .04 || b.cool > 0 || b.stock < BIG.shell) return;
   b.stock -= BIG.shell; b.cool = BIG.every; b.fired = S.t; const l = dist(b.x, b.y, x, y), T0 = .6 + l / 230; S.sh.push({ x: b.x + Math.cos(b.aim) * 60, y: b.y - 22 + Math.sin(b.aim) * 43, tx: x + (rnd(S) - .5) * 44, ty: y + (rnd(S) - .5) * 36, t: T0, l: T0, team: b.team, id: q ? q.id : 0, big: 1 }); ev(S, 'gun', { x: b.x, y: b.y, dir: b.aim, team: b.team, heavy: 1 }); spent(b);
 }
@@ -608,25 +668,25 @@ const nearFuel = (S, u) => { let r = null; for (const b of S.b) if (b.team === u
 function tank(S, u, dt) {
   u.cool = Math.max(0, u.cool - dt); const o = u.ord;
   if ((u.look -= dt) <= 0) { u.look = .3; const e = findTarget(S, u); u.tgt = e ? e.id : 0; }
-  let e = u.tgt ? byId(S, u.tgt) : null; if (e && (e.hp <= 0 || e.team === u.team)) e = null;
+  let e = u.tgt ? byId(S, u.tgt) : null; if (e && (e.hp <= 0 || !foes(S, e.team, u.team))) e = null;
   if (u.sup <= 0 && !u.dry) { u.sup = 0; u.dry = true; alarm(S, u.team, 'dry', 'A tank is out of fuel and cannot move', u.x, u.y, 12); }
   if (u.dry && (u.sup > 60 || (u.sup > 3 && !(u.got > 0)))) u.dry = false; // filled up, or the truck has nothing more to give
   if (o && !u.path.length) u.ord = null;
   else if (o && !u.dry) {
     let on = !e || o.k === 'back'; if (!on) { const [x, y] = u.path[u.path.length - 1]; on = (x - u.x) * (e.x - u.x) + (y - u.y) * (e.y - u.y) < 0; } // stop to shoot, unless driving away
     if (on) { const x = u.x, y = u.y; if (walk(S, u, dt)) u.ord = null; u.sup = Math.max(0, u.sup - dist(x, y, u.x, u.y) * TANK.mile); const i = tileAt(u.x, u.y);
-      if (S.tr[i] === DUG && S.trt[i] !== u.team && !truce(S)) { S.tr[i] = 0; S._.dirty.push(i); S.tv = 0; ev(S, 'dig', { x: cx(i), y: cy(i), team: u.team }); } } // tracks cave a trench in
+      if (S.tr[i] === DUG && foes(S, S.trt[i], u.team) && !truce(S)) { S.tr[i] = 0; S._.dirty.push(i); S.tv = 0; ev(S, 'dig', { x: cx(i), y: cy(i), team: u.team }); } } // tracks cave a trench in
   }
   u.aim = e ? Math.atan2(e.y - u.y, e.x - u.x) : u.dir; if (!e || u.cool > 0) return;
   u.cool = TANK.every * (u.dry ? 2.5 : 1) * (.9 + rnd(S) * .2); u.fire = .3; u.hot = 5; if (!u.dry) u.sup = Math.max(0, u.sup - TANK.shot); const x = e.x + (rnd(S) - .5) * 8, y = e.y + (rnd(S) - .5) * 8; ev(S, 'gun', { x: u.x, y: u.y, dir: u.aim, team: u.team, tank: u.id }); ev(S, 'hit', { x, y, fx: u.x, fy: u.y });
   if (e.w) { hurt(S, e, e.type === 'hq' ? TANK.wall * .6 : e.fort ? TANK.fort : TANK.wall, u.team); return; }
-  for (const v of S.u) if (v.team !== u.team && v.hp > 0) { const d = dist(v.x, v.y, e.x, e.y); if (v === e || d < TANK.splash) hurt(S, v, v.type === 'tank' ? (v === e ? TANK.armour : 8) : TANK.dmg * cover(S, v) * (v === e ? 1 : .5), u.team); }
+  for (const v of S.u) if (foes(S, v.team, u.team) && v.hp > 0) { const d = dist(v.x, v.y, e.x, e.y); if (v === e || d < TANK.splash) hurt(S, v, v.type === 'tank' ? (v === e ? TANK.armour : 8) : TANK.dmg * cover(S, v) * (v === e ? 1 : .5), u.team); }
 }
 
 // ---------- forward bases and trenches ----------
-function canUpgrade(S, team, b) { if (!b || b.team !== team || b.type !== 'depot' || !b.built || b.fort || b.air || b.st || b.port || b.up) return 'Cannot be upgraded'; if (locked(S, team, 'fort')) return locked(S, team, 'fort'); const h = hq(S, team); return !h || h.stock < COST.fort ? 'Not enough resources' : ''; }
+function canUpgrade(S, team, b) { if (!b || foes(S, b.team, team) || b.type !== 'depot' || !b.built || b.fort || b.air || b.st || b.port || b.up) return 'Cannot be upgraded'; if (locked(S, team, 'fort')) return locked(S, team, 'fort'); const h = hq(S, team); return !h || h.stock < COST.fort ? 'Not enough resources' : ''; }
 function upgrade(S, team, b) { const e = canUpgrade(S, team, b); if (e) return e; hq(S, team).stock -= COST.fort; b.up = true; b.upp = 0; return ''; }
-function canGrow(S, team, b) { if (!b || b.team !== team || b.type !== 'town' || !b.built || b.city || b.up) return b && b.city ? 'That is already a city' : 'Pick one of your towns'; if (locked(S, team, 'city')) return locked(S, team, 'city'); if (!growSpot(S, b)) return 'No room: a city needs nine by nine tiles'; const h = hq(S, team); return !h || h.stock < COST.city ? 'Not enough resources' : ''; }
+function canGrow(S, team, b) { if (!b || foes(S, b.team, team) || b.type !== 'town' || !b.built || b.city || b.up) return b && b.city ? 'That is already a city' : 'Pick one of your towns'; if (locked(S, team, 'city')) return locked(S, team, 'city'); if (!growSpot(S, b)) return 'No room: a city needs nine by nine tiles'; const h = hq(S, team); return !h || h.stock < COST.city ? 'Not enough resources' : ''; }
 // A city takes up nine tiles by nine. Roads that ran there become its streets.
 function growSpot(S, b) {
   for (const [dx, dy] of [[2, 2], [1, 2], [3, 2], [2, 1], [2, 3], [1, 1], [3, 3], [1, 3], [3, 1], [0, 2], [4, 2], [2, 0], [2, 4], [0, 0], [4, 4], [0, 4], [4, 0]]) { const x0 = b.tx - dx, y0 = b.ty - dy; if (x0 < 1 || y0 < 2 || x0 + 9 > W - 1 || y0 + 9 > H - 1) continue; let ok = true; for (let y = y0; y < y0 + 9 && ok; y++) for (let x = x0; x < x0 + 9 && ok; x++) { const i = y * W + x, t = S._.terr[i]; ok = !soaked(t) && t !== MOUNT && !S.rail[i] && (!S._.bmap[i] || S._.bmap[i] === b.id); } if (ok) return [x0, y0]; } return null;
@@ -634,7 +694,7 @@ function growSpot(S, b) {
 const resize = (S, b, tx, ty, w) => { redraw(S, b); Object.assign(b, { tx, ty, w, h: w, x: (tx + w / 2) * T, y: (ty + w / 2) * T }); mapB(S); redraw(S, b); for (const i of tilesOf(b)) { delete S.wall[i]; if (S.road[i]) S.road[i] = S.seen[i] = 0; S.tr[i] = S.trs[i] = 0; if (S._.terr[i] === ROCK || S._.terr[i] === FOREST) { S._.terr[i] = GRASS; S.clr.push(i); } } reachAll(S._); S.tl = 0; S.tv = 0; };
 const shrink = (S, b) => { if (b.w === 9) { const tx = b.tx, ty = b.ty; resize(S, b, tx + 2, ty + 2, 5); for (let y = ty; y < ty + 9; y++) for (let x = tx; x < tx + 9; x++) { const i = y * W + x; if (!S._.bmap[i] && (x === tx || y === ty || x === tx + 8 || y === ty + 8 || x === tx + 4 || y === ty + 4)) { S.rteam[i] = b.team === NOBODY ? 0 : b.team; setRoad(S, i, BUILT); } } } };
 function growCity(S, team, b) { const e = canGrow(S, team, b); if (e) return e; hq(S, team).stock -= COST.city; b.up = true; b.upp = 0; return ''; }
-function canArmour(S, team, u) { if (!u || u.type !== 'convoy' || u.team !== team || u.arm) return 'Already armoured'; if (locked(S, team, 'armour')) return locked(S, team, 'armour'); const h = hq(S, team); return !h || h.stock < COST.armour ? 'Not enough resources' : ''; }
+function canArmour(S, team, u) { if (!u || u.type !== 'convoy' || foes(S, u.team, team) || u.arm) return 'Already armoured'; if (locked(S, team, 'armour')) return locked(S, team, 'armour'); const h = hq(S, team); return !h || h.stock < COST.armour ? 'Not enough resources' : ''; }
 function armour(S, team, u) { const e = canArmour(S, team, u); if (e) return e; hq(S, team).stock -= COST.armour; u.arm = true; return ''; }
 function planTrench(S, team, a, b) {
   const f = i => { const t = S._.terr[i]; if (t === ROCK || t === SEA || t === MOUNT) return 0; if (S._.bmap[i]) { const q = bAt(S, i); return q.team === team && q.type === 'depot' ? .5 : 0; } return t === WATER ? 7 : t === FORD ? 4 : S.tr[i] ? .3 : S.road[i] || S.rail[i] ? 2.2 : t === FOREST ? 1.3 : 1; };
@@ -696,7 +756,7 @@ function erase(S, x, y) { // whatever is nearest to the spot
 // In a normal war the player takes down what is theirs, for half of what it cost, or all of it if it was never finished.
 const priceKey = b => b.type !== 'depot' ? b.type : b.hub ? 'hub' : b.port ? 'harbour' : b.st ? 'station' : b.abase ? 'airbase' : b.air ? 'air' : 'depot';
 function worth(S, b) { if (b.type === 'town' && b.kind !== undefined) return (b.up ? COST.city : 0) + (b.city ? COST.city / 2 * b.hp / b.max | 0 : 0); const k = COST[priceKey(b)] || 0; return (b.up ? b.type === 'town' ? COST.city : COST.fort : 0) + (b.built ? (k + (b.fort ? COST.fort : 0) + (b.city ? COST.city : 0)) / 2 * b.hp / b.max | 0 : k); }
-function noRemove(S, team, b) { return !b || b.team !== team ? 'That is not yours' : b.type === 'hq' ? 'Your headquarters has to stay' : b.type === 'well' ? 'An oil well cannot be removed' : b.hitT > S.t - 8 || b.cp > 0 ? 'Not while it is under attack' : ''; }
+function noRemove(S, team, b) { return !b || foes(S, b.team, team) ? 'That is not yours' : b.type === 'hq' ? 'Your headquarters has to stay' : b.type === 'well' ? 'An oil well cannot be removed' : b.hitT > S.t - 8 || b.cp > 0 ? 'Not while it is under attack' : ''; }
 function takeDown(S, team, b) {
   const e = noRemove(S, team, b); if (e) return e; const h = hq(S, team); if (h) h.stock += worth(S, b); S.b = S.b.filter(q => q !== b); mapB(S); for (const q of b.q || []) letOut(S, q.u, b.x, b.y + b.h * 8, 1);
   S.pl = S.pl.filter(p => p.base !== b.id || p.alt > .3); redraw(S, b); S.tl = 0; S.tv = 0; ev(S, 'dig', { x: b.x, y: b.y, team }); return '';
@@ -763,7 +823,7 @@ function engineers(S, u, dt) {
 // ---------- convoys ----------
 const takes = (u, q) => u.tk ? q.type === 'tank' : eats(q);
 const fed = (S, u) => u.type === 'tank' ? !!nearFuel(S, u) : S.b.some(b => b.team === u.team && b.built && b.stock > 1 && feeds(b) && dist(u.x, u.y, b.x, b.y) < reachR(b));
-const risky = (S, q) => S.b.some(b => b.team !== q.team && (b.type === 'hq' || b.fort || b.hub || b.type === 'nest') && dist(b.x, b.y, q.x, q.y) < (b.hub ? 300 : 210));
+const risky = (S, q) => S.b.some(b => foes(S, b.team, q.team) && (b.type === 'hq' || b.fort || b.hub || b.type === 'nest') && dist(b.x, b.y, q.x, q.y) < (b.hub ? 300 : 210));
 const hungry = (S, u, q) => q.team === u.team && takes(u, q) && q.hp > 0 && q.sup < (q.type === 'commandos' ? 40 : 65) && !(q.noway > S.t) && !fed(S, q) && !S.u.some(c => { if (c === u || c.type !== 'convoy' || c.team !== u.team || !c.tk !== !u.tk || !c.job || !c.job.sq) return false; if (c.job.sq === q.id) return true; const z = byId(S, c.job.sq); return !!z && dist(z.x, z.y, q.x, q.y) < 70; });
 function pickJob(S, u) {
   if (u.tk) return fuelJob(S, u);
@@ -829,7 +889,7 @@ function goHome(S, u) {
 }
 // The player sends a convoy to one squad: straight there if it is loaded, by way of the handiest stores if not.
 function deliver(S, u, q) {
-  if (!u || u.type !== 'convoy' || !q || q.team !== u.team || !takes(u, q) || q.hp <= 0) return u && u.tk ? 'Fuel trucks only refuel tanks' : 'Convoys supply rifles, commandos and guns'; if (q.sup >= 95) return q.type === 'tank' ? 'That tank is already full' : 'That squad is already full'; if (u.tk && u.cargo > .5 && u.load === 'oil') return 'It is carrying oil: that goes to the refinery first';
+  if (!u || u.type !== 'convoy' || !q || foes(S, q.team, u.team) || !takes(u, q) || q.hp <= 0) return u && u.tk ? 'Fuel trucks only refuel tanks' : 'Convoys supply rifles, commandos and guns'; if (q.sup >= 95) return q.type === 'tank' ? 'That tank is already full' : 'That squad is already full'; if (u.tk && u.cargo > .5 && u.load === 'oil') return 'It is carrying oil: that goes to the refinery first';
   u.lift = null; if (u.cargo > 6) { u.job = { src: 0, sq: q.id, told: true }; if (toSquad(S, u)) return ''; goHome(S, u); return 'No way through for trucks'; }
   let g = null, gd = 1e9; for (const b of S.b) if (b.team === u.team && b.built && (u.tk ? b.fuel > 6 && b.type !== 'factory' : b.type === 'hq' ? b.stock > HQ_KEEP + 6 : b.type === 'depot' && b.stock > 10)) { const d = dist(b.x, b.y, u.x, u.y) + dist(b.x, b.y, q.x, q.y); if (d < gd) { gd = d; g = b; } }
   if (!g) return u.tk ? 'You have no fuel to load' : 'Nothing to load: your stores are empty'; u.job = { src: g.id, sq: q.id, told: true, l: 'fuel' }; if (crossTo(S, u, g.x, gate(g), 'fetch')) return ''; goHome(S, u); return 'No way through for trucks';
@@ -968,7 +1028,7 @@ function train_(S, u, dt) {
 // ---------- going by train ----------
 // Anyone may ride: they go to the nearest train depot, wait on the platform, and step off at the other end.
 function rideFrom(S, u, to) {
-  if (!to || !hasLine(to) || !to.built || to.team !== u.team || !to.net || isShip(u)) return null; if (!S.u.some(o => carries(o, to) && o.team === u.team)) return null; const here = isleAt(u.x, u.y), sea = to.port && here !== isleAt(to.x, to.y); if (to.port && !sea) return null;
+  if (!to || !hasLine(to) || !to.built || foes(S, to.team, u.team) || !to.net || isShip(u)) return null; if (!S.u.some(o => carries(o, to) && o.team === u.team)) return null; const here = isleAt(u.x, u.y), sea = to.port && here !== isleAt(to.x, to.y); if (to.port && !sea) return null;
   let g = null, gd = 1e9; for (const b of lines(S, u.team)) if (b !== to && b.net === to.net && isleAt(b.x, b.y) === here) { const d = dist(b.x, b.y, u.x, u.y); if (d < gd) { gd = d; g = b; } } return g && (sea || gd < dist(to.x, to.y, u.x, u.y) * .75) ? g : null;
 }
 function ride(S, u, to) {
@@ -976,7 +1036,7 @@ function ride(S, u, to) {
   if (u.type === 'convoy') { u.job = null; u.lift = null; if (!crossTo(S, u, g.x, gate(g), 'home')) { u.ride = null; u.st = 'idle'; return 'No way through for trucks'; } } else order(S, u, { k: 'ride', x, y }); return '';
 }
 function tryBoard(S, u) {
-  const g = byId(S, u.ride.from); if (!g || !g.q || g.team !== u.team || !byId(S, u.ride.to)) { u.ride = null; return false; } const d = Math.max(Math.abs(u.x - g.x) - g.w * 8, Math.abs(u.y - g.y) - g.h * 8);
+  const g = byId(S, u.ride.from); if (!g || !g.q || foes(S, g.team, u.team) || !byId(S, u.ride.to)) { u.ride = null; return false; } const d = Math.max(Math.abs(u.x - g.x) - g.w * 8, Math.abs(u.y - g.y) - g.h * 8);
   if (d > 22) { if (S.t - u.ride.t > 2 && (u.type === 'convoy' ? u.st === 'idle' : !u.path.length && !u.ord)) u.ride = null; return false; } g.q.push({ u, to: u.ride.to, t: S.t }); u.ride = null; u.ord = null; u.path = []; u.tgt = 0; u.dash = null; u.gone = true; ev(S, 'board', { x: u.x, y: u.y, team: u.team }); return true;
 }
 function letOut(S, u, x, y, k) { const i = nearestOpen(S, tileAt(clamp(x, 8, W * T - 8), clamp(y, 8, H * T - 8))); u.x = cx(i); u.y = cy(i); u.hp = Math.max(1, u.hp * k); u.gone = false; u.ord = null; u.path = []; u.ride = null; u.tgt = 0; u.look = 0; if (u.type === 'convoy') { u.trail = [[u.x, u.y]]; u.way = []; u.st = 'idle'; u.job = null; u.wait = 1; u.free = false; u.lift = null; u.sea = true; } S.u.push(u); }
@@ -999,17 +1059,17 @@ function spot(S, team, i, type) { const X = i % W, Y = (i / W) | 0; for (let r =
 // Who to fight: mostly whoever is nearest, but only so many may gang up on the player at once.
 function pickFoe(S, tm, h) {
   const most = { easy: 1, normal: 2, hard: 3 }[S.level] || 1; let best = -1, bs = 1e9;
-  for (let t = 0; t < TEAMS; t++) { const q = hq(S, t); if (t === tm || !q) continue; if (t === 0 && S.teams.filter((a, k) => k && k !== tm && !a.out && a.foe === 0).length >= most && S.teams.filter(a => !a.out).length > 2) continue; const d = dist(h.x, h.y, q.x, q.y) * (.7 + rnd(S) * .6) * (isleAt(h.x, h.y) === isleAt(q.x, q.y) ? 1 : 1.7); if (d < bs) { bs = d; best = t; } }
-  if (best < 0) best = S.teams.findIndex((a, t) => t !== tm && !a.out); return best;
+  for (let t = 0; t < TEAMS; t++) { const q = hq(S, t); if (t === tm || !q || pals(S, t, tm)) continue; if (t === 0 && S.teams.filter((a, k) => k && k !== tm && !a.out && a.foe === 0).length >= most && S.teams.filter(a => !a.out).length > 2) continue; const d = dist(h.x, h.y, q.x, q.y) * (.7 + rnd(S) * .6) * (isleAt(h.x, h.y) === isleAt(q.x, q.y) ? 1 : 1.7) * (bloc(S, tm).some(m => m !== tm && (S.teams[m].foe === t || opOf(S, m)[t] < -15)) ? .6 : 1) * (opOf(S, tm)[t] < -30 ? .7 : 1); if (d < bs) { bs = d; best = t; } }
+  if (best < 0) best = S.teams.findIndex((a, t) => foes(S, t, tm) && !a.out); return best;
 }
 function think(S, tm) {
-  const A = S.teams[tm], h = hq(S, tm); if (!h) return; if (A.foe < 0 || !alive(S, A.foe)) { A.foe = pickFoe(S, tm, h); A.sites = null; } const foe = A.foe < 0 ? null : hq(S, A.foe); if (!foe) return;
+  const A = S.teams[tm], h = hq(S, tm); if (!h) return; if (A.foe < 0 || !alive(S, A.foe) || pals(S, tm, A.foe)) { A.foe = pickFoe(S, tm, h); A.sites = null; } const foe = A.foe < 0 ? null : hq(S, A.foe); if (!foe) return;
   const over = isleAt(h.x, h.y) !== isleAt(foe.x, foe.y), can = k => !locked(S, tm, k), near_ = b => isleAt(b.x, b.y) === isleAt(h.x, h.y); // over: the enemy is across the sea
   const mine = S.u.filter(u => u.team === tm), of = t => mine.filter(u => t === 'tanker' ? u.tk : u.type === t && !u.tk), n = t => of(t).length + A.queue.filter(q => q.type === t).length;
   if (!A.sites) { const cp = over ? coast(S, tm, h, foe) : null, gx = cp ? cp[0] * T : foe.x, gy = cp ? cp[1] * T : foe.y, f = i => walkCost(S, i); f.min = .72; const p = astar(nearestOpen(S, tileAt(h.x, h.y + 40)), over && !cp ? tileAt(h.x, h.y) : nearestOpen(S, tileAt(gx, gy + 40)), f) || [], c = p.length < 14 ? 0 : Math.max(over ? 1 : 3, Math.min(13, Math.round(p.length / 25))); A.sites = Array.from({ length: c }, (_, k) => p[Math.floor(p.length * (k + 1) / (c + 1) * .96)]).filter(i => i !== undefined); }
   const wells = S.b.filter(b => b.team === tm && b.type === 'well'), ref = S.b.find(b => b.team === tm && b.type === 'refinery'), airs = S.b.filter(b => b.team === tm && b.air), deps = S.b.filter(b => b.team === tm && b.type === 'depot' && !b.air && !b.st && !b.port && near_(b)), towns = S.b.filter(b => b.team === tm && b.type === 'town'), rif = of('rifles').filter(u => !u.inv && !u.over), yards = S.b.filter(b => b.team === tm && BLD[b.type] && b.type !== 'nest'), ports = S.b.filter(b => b.team === tm && b.port && near_(b)), yard = t => yards.filter(b => b.type === t), sts = S.b.filter(b => b.team === tm && hasRail(b)).sort((a, b) => dist(a.x, a.y, h.x, h.y) - dist(b.x, b.y, h.x, h.y)), wait = A.queue.some(q => !q.by);
   const have = A.sites.map(i => deps.find(b => dist(b.x, b.y, cx(i), cy(i)) < 8 * T)), k = have.findIndex(b => !b), busy = deps.some(b => !b.built) || towns.concat(airs, yards, sts, ports, ref || []).some(b => !b.built) || Object.values(S.rail).some(q => q.t === tm && q.s === PLANNED) || planned(S, tm);
-  const safe = i => !S.u.some(u => u.team !== tm && u.type === 'rifles' && canSee(S, tm, u) && dist(u.x, u.y, cx(i), cy(i)) < 170);
+  const safe = i => !S.u.some(u => foes(S, u.team, tm) && u.type === 'rifles' && canSee(S, tm, u) && dist(u.x, u.y, cx(i), cy(i)) < 170);
   // people are what the army runs short of first, so towns come early
   const live = towns.filter(b => b.built), spare = live.reduce((a, b) => { const q = rates(b); return a + q[1] - q[0]; }, 0);
   const oil = can('refinery') && wells.length > 0 && live.length > 1 && S.t > 200 && (!ref || !wells.some(b => b.linked)), nt = !A.saveGun && !oil && towns.length < 5 && !busy && S.t > 40 + towns.length * 35 && S.t > (A.nextTown || 0) && (A.pop < 60 || !towns.length);
@@ -1022,8 +1082,8 @@ function think(S, tm) {
   if (can('trench') && !inWork && forts.length > 1 && (A.dug || 0) < forts.length - 1 && h.stock > 60) { const a = forts[forts.length - 2], b = forts[forts.length - 1], p = dist(a.x, a.y, b.x, b.y) < 26 * T ? planTrench(S, tm, a.id, b.id) : null; if (!p) A.dug = forts.length - 1; else if (p.cost + 20 < h.stock) { buildTrench(S, tm, p); A.dug = forts.length - 1; } }
   if (A.saveGun) { if (h.stock >= COST.artillery + 15 && !wait && A.pop >= POP.artillery) { train(S, tm, 'artillery'); A.saveGun = false; } } else if (can('artillery') && S.t > 420 && rif.length >= 5 && n('artillery') < (foeForts > 1 ? 2 : foeForts ? 1 : S.t > 700 ? 1 : 0) && S.t > (A.gunT || 0)) { A.saveGun = true; A.gunT = S.t + 150; }
   if (nt && h.stock >= COST.town + 25) { A.nextTown = S.t + 15; const a = rnd(S) * 6.28, d = 180 + rnd(S) * 90, p = spot(S, tm, tileAt(clamp(h.x + Math.cos(a) * d, 60, W * T - 60), clamp(h.y + Math.sin(a) * d, 60, H * T - 60)), 'town'); if (p) { place(S, tm, 'town', p[0], p[1]); A.nextTown = S.t + 60; } }
-  const inReach = b => S.b.some(q => q.team !== tm && q.team !== NOBODY && !prize(q) && dist(q.x, q.y, b.x, b.y) < AIR_R - 60), useful = airs.filter(b => !b.built || inReach(b));
-  const foeD = b => Math.min(1e9, ...S.b.filter(q => q.team !== tm && q.team !== NOBODY && !prize(q)).map(q => dist(q.x, q.y, b.x, b.y))), lead = deps.filter(b => b.linked && b.built).sort((a, b) => foeD(a) - foeD(b))[0], airAt = lead && { x: lead.x * .82 + h.x * .18, y: lead.y * .82 + h.y * .18 };
+  const inReach = b => S.b.some(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q) && dist(q.x, q.y, b.x, b.y) < AIR_R - 60), useful = airs.filter(b => !b.built || inReach(b));
+  const foeD = b => Math.min(1e9, ...S.b.filter(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q)).map(q => dist(q.x, q.y, b.x, b.y))), lead = deps.filter(b => b.linked && b.built).sort((a, b) => foeD(a) - foeD(b))[0], airAt = lead && { x: lead.x * .82 + h.x * .18, y: lead.y * .82 + h.y * .18 };
   const wantRef = can('refinery') && !ref && wells.length > 0 && S.t > 200 && rif.length >= (over ? 2 : 4) && (over ? towns : deps).some(b => b.linked) && !A.saveGun && S.t > (A.refT || 0), flow = ref && ref.built && ref.linked && wells.some(b => b.linked), wantTank = can('tank') && flow && n('tanker') > 0 && yard('factory').some(b => b.linked && b.fuel >= WORKS.fuel.tank) && n('tank') < { easy: 1, normal: 2, hard: 4 }[S.level] && A.pop >= POP.tank && S.t > (A.tankT || 0);
   const wantAir = can('air') && !!flow && !useful.length && !!airAt && foeD(airAt) < AIR_R - 160 && airs.length < 3 && S.t > 440 && deps.filter(b => b.linked).length > 1 && rif.length >= 5 && !A.saveGun && S.t > (A.airT || 0), wantPlane = useful.some(b => b.built && b.linked && !b.pq.length && ownPlanes(S, b).length < 3) && S.t > (A.pt || 0) && A.pop > 8;
   // one more building at a time: a factory once fuel flows, barracks nearer the front, guns against bombers, a heavy gun by the front, a city
@@ -1048,7 +1108,7 @@ function think(S, tm) {
   if (wantTank && !wait && h.stock >= COST.tank + 15 && !train(S, tm, 'tank')) A.tankT = S.t + 70;
   // the air force: one airfield behind the front, then a mixed handful of planes
   if (wantAir && !busy && h.stock >= COST.air + 25) { A.airT = S.t + 60; const kind = can('airbase') && h.stock > COST.airbase + 60 ? 'airbase' : 'air', p = spot(S, tm, tileAt(airAt.x, airAt.y), kind); if (p) place(S, tm, kind, p[0], p[1]); }
-  for (const b of yard('silo')) if (b.built && b.stock >= SILO.shell && !b.goal && !truce(S)) { const L = S.b.filter(q => q.team !== tm && q.team !== NOBODY && !prize(q) && q.type !== 'nest' && !reachOf(b, q.x, q.y) && (q.team || S.t > 1500)).sort((x, y) => (y.team === A.foe) - (x.team === A.foe) || (y.hub || y.fort || y.type === 'factory' ? 1 : 0) - (x.hub || x.fort || x.type === 'factory' ? 1 : 0)); if (L.length) aimHeavy(S, b, { id: L[Math.min(L.length - 1, rnd(S) * 3 | 0)].id }); }
+  for (const b of yard('silo')) if (b.built && b.stock >= SILO.shell && !b.goal && !truce(S)) { const L = S.b.filter(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q) && q.type !== 'nest' && !reachOf(b, q.x, q.y) && (q.team || S.t > 1500)).sort((x, y) => (y.team === A.foe) - (x.team === A.foe) || (y.hub || y.fort || y.type === 'factory' ? 1 : 0) - (x.hub || x.fort || x.type === 'factory' ? 1 : 0)); if (L.length) aimHeavy(S, b, { id: L[Math.min(L.length - 1, rnd(S) * 3 | 0)].id }); }
   // a gun emplacement or two in front of the foremost depot
   if (can('nest') && S.t > (A.nestT || 300) && front && S.b.filter(b => b.team === tm && b.type === 'nest').length < 4) { const u = rif.find(u => !u.ord && !u.tgt && !u.cap && u.sup > 95 && dist(u.x, u.y, front.x, front.y) < 170); if (u) { const a = Math.atan2(foe.y - front.y, foe.x - front.x) + (rnd(S) - .5) * 1.6; if (!pitch(S, u, front.x + Math.cos(a) * 95, front.y + Math.sin(a) * 85)) A.nestT = S.t + 110; } }
   if (S.level !== 'easy' && can('wall') && !A.walled && S.t > 900 && h.stock > 260 && !busy) { A.walled = 1; const q = planWall(S, tm, h.tx - 5, h.ty - 5, h.tx + 8, h.ty + 8); if (!q.er) buildWall(S, tm, q); }
@@ -1059,26 +1119,26 @@ function think(S, tm) {
   for (const b of useful) if (b.built && b.linked) {
     const P = S.pl.filter(p => p.base === b.id), c = t => P.filter(p => p.type === t).length + b.pq.filter(q => q.type === t).length, t = !c('bomber') && can('bomber') ? 'bomber' : !c('fighter') ? 'fighter' : !c('supply') ? 'supply' : S.level === 'hard' && can('bomber') ? 'bomber' : 'fighter'; if (!b.pq.length && P.length < slots(b) && h.stock > COST[t] + 12 && S.t > (A.pt || 0)) { buyPlane(S, tm, b, t); A.pt = S.t + 50; }
     if (S.t < (A.raid || 0) || truce(S)) continue; A.raid = S.t + { easy: 55, normal: 35, hard: 22 }[S.level];
-    const near = S.b.filter(q => q.team !== tm && q.team !== NOBODY && !prize(q) && dist(q.x, q.y, b.x, b.y) < AIR_R).map(q => [q, dist(q.x, q.y, b.x, b.y) * (q.team === A.foe ? 1 : 1.6) * (q.air || q.fort ? .7 : 1) * (.7 + rnd(S) * .6)]).sort((x, y) => x[1] - y[1])[0]; if (near && P.some(p => p.type === 'bomber' && ready(S, b, p))) { fly(S, b, { k: 'bomb', id: near[0].id }); continue; }
-    if (P.some(p => p.type === 'fighter' && ready(S, b, p))) { const e = S.u.find(u => u.team !== tm && u.type !== 'commandos' && canSee(S, tm, u) && dist(u.x, u.y, b.x, b.y) < AIR_R); if (e) fly(S, b, { k: 'strafe', id: e.id }); }
+    const near = S.b.filter(q => foes(S, q.team, tm) && q.team !== NOBODY && !prize(q) && dist(q.x, q.y, b.x, b.y) < AIR_R).map(q => [q, dist(q.x, q.y, b.x, b.y) * (q.team === A.foe ? 1 : 1.6) * (q.air || q.fort ? .7 : 1) * (.7 + rnd(S) * .6)]).sort((x, y) => x[1] - y[1])[0]; if (near && P.some(p => p.type === 'bomber' && ready(S, b, p))) { fly(S, b, { k: 'bomb', id: near[0].id }); continue; }
+    if (P.some(p => p.type === 'fighter' && ready(S, b, p))) { const e = S.u.find(u => foes(S, u.team, tm) && u.type !== 'commandos' && canSee(S, tm, u) && dist(u.x, u.y, b.x, b.y) < AIR_R); if (e) fly(S, b, { k: 'strafe', id: e.id }); }
   }
   // the army
   const base = have.filter(b => b && b.built && b.linked && b.stock > 15).pop() || h, fa = Math.atan2(foe.y - base.y, foe.x - base.x), rx = base.x + Math.cos(fa) * 46, ry = base.y + 14 + Math.sin(fa) * 40;
   const grp = rif.filter(u => u.grp), avg = (a, f) => a.length ? a.reduce((s, u) => s + f(u), 0) / a.length : 0;
-  let threat = null; for (const e of S.u) if (e.team !== tm && !isShip(e) && canSee(S, tm, e) && near_(e) && S.b.some(b => b.team === tm && dist(b.x, b.y, e.x, e.y) < 170)) { threat = e; break; }
+  let threat = null; for (const e of S.u) if (foes(S, e.team, tm) && !isShip(e) && canSee(S, tm, e) && near_(e) && S.b.some(b => b.team === tm && dist(b.x, b.y, e.x, e.y) < 170)) { threat = e; break; }
   // a squad or two go out to claim the abandoned towns on this side
   for (const u of rif) if (u.cap) { const q = byId(S, u.cap); if (!q || q.team === tm) u.cap = 0; else if (!u.ord && !u.tgt && dist(u.x, u.y, q.x, q.y) > 60) order(S, u, { k: 'move', x: q.x, y: q.y }); }
-  if (S.t > 15 && rif.filter(u => u.cap).length < (rif.length > 5 ? 3 : 2)) { let g = null, bd = 1e9; for (const q of S.b) if (q.team === NOBODY) { const d = dist(q.x, q.y, h.x, h.y) * (q.kind ? .8 : 1); if (d < bd && !S.b.some(b => b.type === 'hq' && b.team !== tm && dist(b.x, b.y, q.x, q.y) * 1.1 < d) && near_(q) && !rif.some(u => u.cap === q.id)) { bd = d; g = q; } } if (g) { let c = null, cd = 1e9; for (const u of rif) if (!u.grp && !u.cap && !u.tgt && u.sup > 50) { const d = dist(u.x, u.y, g.x, g.y); if (d < cd) { cd = d; c = u; } } if (c) { c.cap = g.id; order(S, c, { k: 'move', x: g.x, y: g.y }); } } }
+  if (S.t > 15 && rif.filter(u => u.cap).length < (rif.length > 5 ? 3 : 2)) { let g = null, bd = 1e9; for (const q of S.b) if (q.team === NOBODY) { const d = dist(q.x, q.y, h.x, h.y) * (q.kind ? .8 : 1); if (d < bd && !S.b.some(b => b.type === 'hq' && foes(S, b.team, tm) && dist(b.x, b.y, q.x, q.y) * 1.1 < d) && near_(q) && !rif.some(u => u.cap === q.id)) { bd = d; g = q; } } if (g) { let c = null, cd = 1e9; for (const u of rif) if (!u.grp && !u.cap && !u.tgt && u.sup > 50) { const d = dist(u.x, u.y, g.x, g.y); if (d < cd) { cd = d; c = u; } } if (c) { c.cap = g.id; order(S, c, { k: 'move', x: g.x, y: g.y }); } } }
   if (h.hitT > S.t - 8 && !(A.home > S.t)) { A.home = S.t + 25; A.mode = 'gather'; for (const u of rif) { u.grp = 0; u.cap = 0; u.def = 1; if (dist(u.x, u.y, h.x, h.y) > 150) order(S, u, { k: 'move', x: h.x + (rnd(S) - .5) * 120, y: h.y + 50 + (rnd(S) - .5) * 60 }); } } // everyone home
   if (A.home > S.t) ; else if (A.mode === 'attack') {
     if (!grp.length || grp.length < A.size * .4 || avg(grp, u => u.sup) < 28) { A.mode = 'gather'; A.need = Math.min(9, A.need + 1); if (rnd(S) < .35) A.foe = -1; for (const u of grp) { u.grp = 0; order(S, u, { k: 'back', x: rx + (rnd(S) - .5) * 60, y: ry + (rnd(S) - .5) * 70 }); } }
-    else { const mx = avg(grp, u => u.x), my = avg(grp, u => u.y); let g = null, bd = 1e9; for (const b of S.b) if (b.team !== tm && b.team !== NOBODY && near_(b)) { const d = dist(b.x, b.y, mx, my) * (b.team === A.foe ? 1 : 2); if (d < bd) { bd = d; g = b; } } const idle = grp.filter(u => !u.ord && !u.tgt); if (g && (idle.length > grp.length * .6 || A.goal !== g.id)) { A.goal = g.id; { const a = Math.atan2(my - g.y, mx - g.x), l = prize(g) ? 0 : 50; orderGroup(S, grp, g.x + Math.cos(a) * l, g.y + 8 + Math.sin(a) * l); } } }
+    else { const mx = avg(grp, u => u.x), my = avg(grp, u => u.y); let g = null, bd = 1e9; for (const b of S.b) if (foes(S, b.team, tm) && b.team !== NOBODY && near_(b)) { const d = dist(b.x, b.y, mx, my) * (b.team === A.foe ? 1 : 2); if (d < bd) { bd = d; g = b; } } const idle = grp.filter(u => !u.ord && !u.tgt); if (g && (idle.length > grp.length * .6 || A.goal !== g.id)) { A.goal = g.id; { const a = Math.atan2(my - g.y, mx - g.x), l = prize(g) ? 0 : 50; orderGroup(S, grp, g.x + Math.cos(a) * l, g.y + 8 + Math.sin(a) * l); } } }
   } else {
     if (threat && canSee(S, tm, threat)) { for (const u of rif) if (!u.tgt && (!u.ord || !u.def) && dist(u.x, u.y, threat.x, threat.y) < 420) { u.def = 1; order(S, u, { k: 'move', x: threat.x + (rnd(S) - .5) * 40, y: threat.y + (rnd(S) - .5) * 40 }); } }
     else for (const u of rif) { if (u.cap) continue; u.def = 0; if (!u.ord && !u.tgt && dist(u.x, u.y, rx, ry) > 105) order(S, u, { k: 'move', x: rx + (rnd(S) - .5) * 90, y: ry + (rnd(S) - .5) * 130 }); }
     const ready = rif.filter(u => dist(u.x, u.y, rx, ry) < 130); if (!over && !threat && ready.length >= A.need && S.t > S.setup && avg(ready, u => u.sup) > 72 && avg(ready, u => u.hp) > 70) { A.mode = 'attack'; A.size = ready.length; A.goal = 0; for (const u of ready) u.grp = 1; }
   }
-  for (const u of of('artillery')) { if (u.ride) continue; let g = null, bd = 420; for (const b of S.b) if (b.team !== tm && isBase(b)) { const d = dist(b.x, b.y, rx, ry) - (b.fort ? 60 : 0); if (d < bd) { bd = d; g = b; } } if (u.sup < GUN.shell && !fed(S, u)) { if (!u.ord || u.ord.k === 'shell') fallBack(S, u); } else if (u.ord && u.ord.k === 'back') continue; else if (g && (A.mode === 'attack' || bd < 300)) { if (!u.ord || u.ord.id !== g.id) order(S, u, { k: 'shell', id: g.id }); } else if (!u.ord && dist(u.x, u.y, rx, ry) > 110) order(S, u, { k: 'move', x: rx - Math.cos(fa) * 40, y: ry - Math.sin(fa) * 40 }); }
+  for (const u of of('artillery')) { if (u.ride) continue; let g = null, bd = 420; for (const b of S.b) if (foes(S, b.team, tm) && isBase(b)) { const d = dist(b.x, b.y, rx, ry) - (b.fort ? 60 : 0); if (d < bd) { bd = d; g = b; } } if (u.sup < GUN.shell && !fed(S, u)) { if (!u.ord || u.ord.k === 'shell') fallBack(S, u); } else if (u.ord && u.ord.k === 'back') continue; else if (g && (A.mode === 'attack' || bd < 300)) { if (!u.ord || u.ord.id !== g.id) order(S, u, { k: 'shell', id: g.id }); } else if (!u.ord && dist(u.x, u.y, rx, ry) > 110) order(S, u, { k: 'move', x: rx - Math.cos(fa) * 40, y: ry - Math.sin(fa) * 40 }); }
   for (const u of of('tank')) { // with the infantry when it attacks, back to the fuel before it runs dry
     if (u.ride) continue;
     if (u.sup < 28 && !nearFuel(S, u)) { if (!u.ord || u.ord.k !== 'back') fallBack(S, u); continue; } if (u.ord && u.ord.k === 'back' && u.sup < 80) continue;
@@ -1087,8 +1147,8 @@ function think(S, tm) {
   for (const u of of('commandos')) {
     if (S.t < S.setup || u.ord || u.rev > 0) continue; if (u.sup < 30) { fallBack(S, u); continue; }
     if ((u.nap = (u.nap || 0) - 1) > 0) continue; u.nap = 14;
-    const c = []; for (let i = 0; i < N; i++) if (wayAt(S, i) && wayTeam(S, i) === A.foe && geo.isle[i] === isleAt(u.x, u.y) && !S.u.some(e => e.team !== tm && e.type === 'rifles' && dist(e.x, e.y, cx(i), cy(i)) < 100)) c.push(i);
-    const d = S.b.filter(b => b.team === A.foe && b.type !== 'hq' && b.built && isleAt(b.x, b.y) === isleAt(u.x, u.y) && !S.u.some(e => e.team !== tm && e.type === 'rifles' && dist(e.x, e.y, b.x, b.y) < 110));
+    const c = []; for (let i = 0; i < N; i++) if (wayAt(S, i) && wayTeam(S, i) === A.foe && geo.isle[i] === isleAt(u.x, u.y) && !S.u.some(e => foes(S, e.team, tm) && e.type === 'rifles' && dist(e.x, e.y, cx(i), cy(i)) < 100)) c.push(i);
+    const d = S.b.filter(b => b.team === A.foe && b.type !== 'hq' && b.built && isleAt(b.x, b.y) === isleAt(u.x, u.y) && !S.u.some(e => foes(S, e.team, tm) && e.type === 'rifles' && dist(e.x, e.y, b.x, b.y) < 110));
     if (d.length && u.sup > 45 && rnd(S) < .35) order(S, u, { k: 'sab', id: d[(rnd(S) * d.length) | 0].id }); else if (c.length) order(S, u, { k: 'sab', i: c[(rnd(S) * c.length) | 0] });
   }
 }
@@ -1100,7 +1160,7 @@ const flying = p => p.alt > .5, turnTo = (a, b) => { let d = (b - a) % (Math.PI 
 const spotted = (S, team, p) => p.team === team || S._.vis[team][tileAt(p.x, p.y)] || S.b.some(b => b.air && b.built && b.team === team && dist(b.x, b.y, p.x, p.y) < 760); // airfields hear planes coming
 const lacks = (b, type) => b.fuel < PLANE[type].fuel ? 'The airfield needs ' + PLANE[type].fuel + ' fuel for that' : type === 'supply' && b.stock < DROP ? 'The airfield needs ' + DROP + ' resources to drop' : '', ready = (S, b, p) => p.st === 'park' && p.wait <= 0 && !lacks(b, p.type);
 function buyPlane(S, team, b, type) {
-  const h = hq(S, team); if (!b || !b.air || !b.built || b.team !== team) return 'Planes need an airfield'; if (locked(S, team, type)) return locked(S, team, type); const k = freeSlot(S, b); if (k < 0) return 'This airfield is full'; if (!h || h.stock < COST[type]) return 'Not enough resources'; if (S.teams[team].pop < POP[type]) return 'Not enough population';
+  const h = hq(S, team); if (!b || !b.air || !b.built || foes(S, b.team, team)) return 'Planes need an airfield'; if (locked(S, team, type)) return locked(S, team, type); const k = freeSlot(S, b); if (k < 0) return 'This airfield is full'; if (!h || h.stock < COST[type]) return 'Not enough resources'; if (S.teams[team].pop < POP[type]) return 'Not enough population';
   h.stock -= COST[type]; S.teams[team].pop -= POP[type]; b.pq.push({ type, t: PLANE[type].build, slot: k }); return '';
 }
 function parked(S, b, type, slot) { const [x, y] = slotAt(b, slot), p = { id: S.id++, type, team: b.team, x, y, dir: nose(slot), alt: 0, spd: 0, hp: PLANE[type].hp, max: PLANE[type].hp, base: b.id, slot, st: 'park', wait: 0, m: null, ammo: 0, cool: 0, foe: 0, cargo: 0 }; S.pl.push(p); return p; }
@@ -1127,10 +1187,10 @@ function wreckAir(S, b) { for (const p of S.pl) if (p.base === b.id && p.alt < .
 function homeFor(S, p) { let b = byId(S, p.base); if (b && b.team === p.team) return b; b = null; let bd = 1e9; for (const q of S.b) if (q.air && q.built && q.team === p.team && freeSlot(S, q) >= 0) { const d = dist(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; b = q; } } if (b) { p.slot = freeSlot(S, b); p.base = b.id; } return b; }
 function bombHit(S, q) {
   ev(S, 'boom', { x: q.x, y: q.y, big: 1 }); const i = tileAt(q.x, q.y); blast(S, q.x, q.y, 30, 110, q.team);
-  for (const u of S.u) if (u.team !== q.team && u.hp > 0 && dist(u.x, u.y, q.x, q.y) < 34) hurt(S, u, 30 * cover(S, u) * steel(u, 2.4), q.team);
-  for (const p of S.pl) if (p.team !== q.team && p.alt < .3 && dist(p.x, p.y, q.x, q.y) < 32) hurtPlane(S, p, 60, q.team);
-  for (const b of S.b.slice()) if (b.team !== q.team && b.team !== NOBODY && Math.abs(q.x - b.x) < b.w * 8 + 8 && Math.abs(q.y - b.y) < b.h * 8 + 8) { S.teams[b.team].bombed = S.t; if (b.type !== 'hq') { b.stock = Math.max(0, b.stock - 7); b.fuel = Math.max(0, b.fuel - 4); } hurt(S, b, b.type === 'hq' ? 25 : 42, q.team); if (S.over) return; }
-  if (wayAt(S, i) && wayTeam(S, i) !== q.team) { const [foe, w] = breakWay(S, i, q.team); S.teams[foe].bombed = S.t; say(S, foe, 'A bomb cut your ' + w + '. Engineers will repair it', q.x, q.y, 'bad'); say(S, q.team, 'Enemy ' + w + ' cut', q.x, q.y, 'good'); }
+  for (const u of S.u) if (foes(S, u.team, q.team) && u.hp > 0 && dist(u.x, u.y, q.x, q.y) < 34) hurt(S, u, 30 * cover(S, u) * steel(u, 2.4), q.team);
+  for (const p of S.pl) if (foes(S, p.team, q.team) && p.alt < .3 && dist(p.x, p.y, q.x, q.y) < 32) hurtPlane(S, p, 60, q.team);
+  for (const b of S.b.slice()) if (foes(S, b.team, q.team) && b.team !== NOBODY && Math.abs(q.x - b.x) < b.w * 8 + 8 && Math.abs(q.y - b.y) < b.h * 8 + 8) { S.teams[b.team].bombed = S.t; if (b.type !== 'hq') { b.stock = Math.max(0, b.stock - 7); b.fuel = Math.max(0, b.fuel - 4); } hurt(S, b, b.type === 'hq' ? 25 : 42, q.team); if (S.over) return; }
+  if (wayAt(S, i) && foes(S, wayTeam(S, i), q.team)) { const [foe, w] = breakWay(S, i, q.team); S.teams[foe].bombed = S.t; say(S, foe, 'A bomb cut your ' + w + '. Engineers will repair it', q.x, q.y, 'bad'); say(S, q.team, 'Enemy ' + w + ' cut', q.x, q.y, 'good'); }
 }
 const guns = (S, p, e, dmg, air) => { p.cool = .11; p.ammo--; ev(S, 'shot', { x: p.x + Math.cos(p.dir) * 10, y: p.y - p.alt * HIGH + 8 + Math.sin(p.dir) * 8, tx: e.x, ty: e.y - (air ? e.alt * HIGH : 0), team: p.team, id: p.id, to: e.id, n: 1, f: 1, plane: 1 }); if (air) hurtPlane(S, e, dmg, p.team); else hurt(S, e, dmg, p.team); };
 function plane(S, p, dt) {
@@ -1157,11 +1217,11 @@ function plane(S, p, dt) {
   const m = p.m, home = () => { p.st = 'back'; p.side = 0; p.m = null; p.foe = 0; p.ext = 0; }; if (p.hp < p.max * .35 || (p.up += dt) > 90) { home(); return; }
   if (p.type === 'fighter') {
     let e = p.foe && S.pl.find(q => q.id === p.foe); if (e && (e.hp <= 0 || !flying(e) || dist(e.x, e.y, p.x, p.y) > 900)) e = null; if (!e) p.foe = 0;
-    if (!e && !truce(S) && (p.look = (p.look || 0) - dt) <= 0) { p.look = .3; let bd = m.k === 'patrol' ? 380 : 150; for (const q of S.pl) if (q.team !== p.team && q.hp > 0 && flying(q) && spotted(S, p.team, q)) { const d = dist(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; p.foe = q.id; } } }
+    if (!e && !truce(S) && (p.look = (p.look || 0) - dt) <= 0) { p.look = .3; let bd = m.k === 'patrol' ? 380 : 150; for (const q of S.pl) if (foes(S, q.team, p.team) && q.hp > 0 && flying(q) && spotted(S, p.team, q)) { const d = dist(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; p.foe = q.id; } } }
     if (p.ammo <= 0) { home(); return; }
     if (e) { const l = dist(e.x, e.y, p.x, p.y) / 320, r = steer(p, e.x + Math.cos(e.dir) * e.spd * l, e.y + Math.sin(e.dir) * e.spd * l, dt, dist(e.x, e.y, p.x, p.y) < 120 && Math.abs(turnTo(p.dir, e.dir)) < .8 ? clamp(e.spd + (dist(e.x, e.y, p.x, p.y) - 55) * .6, 80, K.speed) : 0); if (r[0] < 105 && r[1] < .3 && p.cool <= 0) { guns(S, p, e, 2.4 + rnd(S) * 2.4, true); if (e.type === 'fighter' && !e.foe) e.foe = p.id; } return; }
     if (m.k === 'patrol') { if ((m.t = (m.t || 0) + dt) > 60) { home(); return; } const a = Math.atan2(p.y - m.y, p.x - m.x) + .7; steer(p, m.x + Math.cos(a) * 120, m.y + Math.sin(a) * 120, dt); p.ext = 0; return; }
-    let q = byId(S, m.id); if (!q || q.hp <= 0) { q = null; let bd = 170; for (const u of S.u) if (u.team !== p.team && u.hp > 0 && canSee(S, p.team, u)) { const d = dist(u.x, u.y, m.x, m.y); if (d < bd) { bd = d; q = u; } } if (!q) { home(); return; } m.id = q.id; }
+    let q = byId(S, m.id); if (!q || q.hp <= 0) { q = null; let bd = 170; for (const u of S.u) if (foes(S, u.team, p.team) && u.hp > 0 && canSee(S, p.team, u)) { const d = dist(u.x, u.y, m.x, m.y); if (d < bd) { bd = d; q = u; } } if (!q) { home(); return; } m.id = q.id; }
     m.x = q.x; m.y = q.y; const r = steer(p, q.x, q.y, dt); if (r[0] < 135 && r[1] < .24 && p.cool <= 0) guns(S, p, q, 1.6 * (.5 + rnd(S)) * cover(S, q) * steel(q, .4) * (q.type === 'convoy' ? 2 : 1)); return;
   }
   if (p.type === 'bomber') {
@@ -1185,19 +1245,19 @@ function autoAir(S) {
   for (const b of S.b) if (b.air && b.built) {
     const P = ownPlanes(S, b).filter(p => ready(S, b, p)); if (!P.length) continue;
     if (P.some(p => p.type === 'supply')) { let g = null, gs = 50; for (const q of S.u) if (q.team === b.team && q.sup < gs && q.type !== 'commandos' && hungry(S, { team: b.team }, q) && dist(q.x, q.y, b.x, b.y) < AIR_R && !S.pl.some(p => p.m && p.m.k === 'drop' && p.m.id === q.id) && !S.cr.some(c => dist(c.x, c.y, q.x, q.y) < 84)) { gs = q.sup; g = q; } if (g) fly(S, b, { k: 'drop', id: g.id }); }
-    if (!truce(S) && P.some(p => p.type === 'fighter')) { const e = S.pl.find(q => q.team !== b.team && q.hp > 0 && flying(q) && spotted(S, b.team, q) && S.b.some(z => z.team === b.team && dist(z.x, z.y, q.x, q.y) < 760) && dist(q.x, q.y, b.x, b.y) < AIR_R * .8 && !S.pl.some(p => p.team === b.team && p.foe === q.id)); if (e) { const f = fly(S, b, { k: 'patrol', x: e.x, y: e.y }) ? null : S.pl.find(p => p.base === b.id && p.st === 'hold' && !p.foe && p.type === 'fighter'); if (f) f.foe = e.id; } }
+    if (!truce(S) && P.some(p => p.type === 'fighter')) { const e = S.pl.find(q => foes(S, q.team, b.team) && q.hp > 0 && flying(q) && spotted(S, b.team, q) && S.b.some(z => z.team === b.team && dist(z.x, z.y, q.x, q.y) < 760) && dist(q.x, q.y, b.x, b.y) < AIR_R * .8 && !S.pl.some(p => p.team === b.team && p.foe === q.id)); if (e) { const f = fly(S, b, { k: 'patrol', x: e.x, y: e.y }) ? null : S.pl.find(p => p.base === b.id && p.st === 'hold' && !p.foe && p.type === 'fighter'); if (f) f.foe = e.id; } }
   }
 }
 const HUBGUN = [[-111, 27], [111, 27]];
 function hubGuns(S, b, dt) { // two turrets, each picks whoever is nearest to it
-  b.cool -= dt; if (b.cool > 0) return; b.cool = .5; HUBGUN.forEach(([gx, gy], k) => { const X = b.x + gx, Y = b.y + gy; let e = null, bd = HUB.range - 60; for (const u of S.u) if (u.team !== b.team && u.hp > 0 && canSee(S, b.team, u)) { const d = dist(u.x, u.y, X, Y); if (d < bd) { bd = d; e = u; } } if (!e || S.over) return; const a = Math.atan2(e.y - Y, e.x - X); if (k) b.aim2 = a; else b.aim = a; b.stock = Math.max(0, b.stock - FORT.shot); b.gunT = S.t; ev(S, 'shot', { x: X + Math.cos(a) * 12, y: Y + Math.sin(a) * 9, tx: e.x, ty: e.y, team: b.team, id: b.id, to: e.id, n: 4, f: 1, big: true, k }); hurt(S, e, FORT.dmg * (.5 + rnd(S)) * cover(S, e) * steel(e, 1), b.team); });
+  b.cool -= dt; if (b.cool > 0) return; b.cool = .5; HUBGUN.forEach(([gx, gy], k) => { const X = b.x + gx, Y = b.y + gy; let e = null, bd = HUB.range - 60; for (const u of S.u) if (foes(S, u.team, b.team) && u.hp > 0 && canSee(S, b.team, u)) { const d = dist(u.x, u.y, X, Y); if (d < bd) { bd = d; e = u; } } if (!e || S.over) return; const a = Math.atan2(e.y - Y, e.x - X); if (k) b.aim2 = a; else b.aim = a; b.stock = Math.max(0, b.stock - FORT.shot); b.gunT = S.t; ev(S, 'shot', { x: X + Math.cos(a) * 12, y: Y + Math.sin(a) * 9, tx: e.x, ty: e.y, team: b.team, id: b.id, to: e.id, n: 4, f: 1, big: true, k }); hurt(S, e, FORT.dmg * (.5 + rnd(S)) * cover(S, e) * steel(e, 1), b.team); });
 }
 function flak(S) { stopRockets(S); // guns of headquarters and forward bases, and rifles, shoot at planes overhead
   for (const p of S.pl) { if (p.hp <= 0 || !flying(p)) continue; const at = (o, d, n) => { ev(S, 'shot', { x: o.x, y: o.y - 6, tx: p.x, ty: p.y - p.alt * HIGH, team: o.team, id: o.id, to: p.id, n, f: 1 }); hurtPlane(S, p, d * (.5 + rnd(S)), o.team); };
-    for (const b of S.b) if (b.team !== p.team && b.team !== NOBODY && b.built && (b.type === 'hq' || (b.fort && b.stock > 1)) && dist(b.x, b.y, p.x, p.y) < 160) { if (b.fort) b.stock -= FORT.shot * 2; at(b, 8, 3); }
-    for (const b of S.b) if ((b.type === 'aa' || b.hub) && b.team !== p.team && b.team !== NOBODY && b.built && b.stock > 1 && p.hp > 0 && !(b.shotT > S.t - .4) && dist(b.x, b.y, p.x, p.y) < AA.range) { b.shotT = S.t; b.stock -= AA.shot; { const [X, Y] = b.hub ? [b.x + 96, b.y - 50] : [b.x, b.y], a = Math.atan2(p.y - p.alt * HIGH - Y, p.x - X); if (b.hub) b.aimA = a; else b.aim = a; b.fired = S.t; ev(S, 'flak', { x: p.x, y: p.y - p.alt * HIGH, bx: X, by: Y, id: b.id }); } hurtPlane(S, p, AA.dmg * (.5 + rnd(S)), b.team); } // one plane at a time
-    for (const u of S.u) if (u.type === 'destroyer' && u.team !== p.team && u.hp > 0 && p.hp > 0 && dist(u.x, u.y, p.x, p.y) < 215) at(u, 7, 3);
-    for (const u of S.u) if (u.team !== p.team && u.type === 'rifles' && u.hp > 0 && u.sup > 5 && dist(u.x, u.y, p.x, p.y) < 92) { u.sup -= .3; at(u, 1.4, 2); } }
+    for (const b of S.b) if (foes(S, b.team, p.team) && b.team !== NOBODY && b.built && (b.type === 'hq' || (b.fort && b.stock > 1)) && dist(b.x, b.y, p.x, p.y) < 160) { if (b.fort) b.stock -= FORT.shot * 2; at(b, 8, 3); }
+    for (const b of S.b) if ((b.type === 'aa' || b.hub) && foes(S, b.team, p.team) && b.team !== NOBODY && b.built && b.stock > 1 && p.hp > 0 && !(b.shotT > S.t - .4) && dist(b.x, b.y, p.x, p.y) < AA.range) { b.shotT = S.t; b.stock -= AA.shot; { const [X, Y] = b.hub ? [b.x + 96, b.y - 50] : [b.x, b.y], a = Math.atan2(p.y - p.alt * HIGH - Y, p.x - X); if (b.hub) b.aimA = a; else b.aim = a; b.fired = S.t; ev(S, 'flak', { x: p.x, y: p.y - p.alt * HIGH, bx: X, by: Y, id: b.id }); } hurtPlane(S, p, AA.dmg * (.5 + rnd(S)), b.team); } // one plane at a time
+    for (const u of S.u) if (u.type === 'destroyer' && foes(S, u.team, p.team) && u.hp > 0 && p.hp > 0 && dist(u.x, u.y, p.x, p.y) < 215) at(u, 7, 3);
+    for (const u of S.u) if (foes(S, u.team, p.team) && u.type === 'rifles' && u.hp > 0 && u.sup > 5 && dist(u.x, u.y, p.x, p.y) < 92) { u.sup -= .3; at(u, 1.4, 2); } }
 }
 function sky(S, dt) {
   for (const b of S.b) if (b.air && b.built && b.pq.length && (b.pq[0].t -= dt) <= 0) { const q = b.pq.shift(); parked(S, b, q.type, q.slot); say(S, b.team, { fighter: 'Fighter ready', bomber: 'Bomber ready', supply: 'Supply plane ready' }[q.type], b.x, b.y, 'info'); ev(S, 'ready', { team: b.team }); }
@@ -1248,18 +1308,18 @@ function hunt(S, u, q, dt) { // closes to gun range and keeps up with a ship tha
 // Low on fuel it breaks off, fills up in harbour and returns to its post.
 const SENTRY = { spot: 1100, leash: 2600, low: 28, lost: 12 };
 function setSentry(S, u, on) { if (!warship(u)) return; if (!on) { u.sentry = null; if (!u.ord) u.path = []; return; } const z = u.ord && u.ord.k === 'move' && !u.ord.port ? u.ord : u; u.sentry = { x: z.x, y: z.y, q: 0, t: 0 }; }
-const prey = (u, e) => e.team !== u.team && e.hp > 0 && isShip(e) && !(u.type === 'battle' && e.type === 'sub');
+const prey = (S, u, e) => foes(S, e.team, u.team) && e.hp > 0 && isShip(e) && !(u.type === 'battle' && e.type === 'sub');
 function watch(S, u, dt) {
   const P = u.sentry; if (truce(S)) P.q = 0;
   if (P.fill) { const b = harbours(S, u.team).find(b => inPort(b, u)); if (u.sup < 95 && b && b.fuel > 1) return null; if (u.sup > 60 || !b) P.fill = 0; else return null; } // in harbour for fuel
   if (u.sup < SENTRY.low && !(u.got > 0)) { P.q = 0; const b = portFor(S, u); if (b && b.fuel > 1) { P.fill = 1; fallBack(S, u); return null; } }
-  let q = P.q ? byId(S, P.q) : null; if (q && !prey(u, q)) q = null;
+  let q = P.q ? byId(S, P.q) : null; if (q && !prey(S, u, q)) q = null;
   if (q) {
     if (canSee(S, u.team, q)) P.t = S.t; else if (S.t - P.t > SENTRY.lost) q = null; // out of sight: on to where it was last seen
     if (q && dist(q.x, q.y, P.x, P.y) > SENTRY.leash) q = null;
   }
   if (!q) { if (P.q) { P.q = 0; u.path = []; u.wait = 0; }
-    if (u.sup >= SENTRY.low && !truce(S) && (P.look = (P.look || 0) - dt) <= 0) { P.look = .6; let bd = SENTRY.spot; for (const e of S.u) if (prey(u, e) && !(P.no === e.id && P.nt > S.t) && canSee(S, u.team, e) && dist(e.x, e.y, P.x, P.y) < SENTRY.leash) { const d = dist(e.x, e.y, u.x, u.y) * (u.type === 'destroyer' && e.type === 'sub' ? .5 : 1); if (d < bd) { bd = d; q = e; } } if (q) { P.q = q.id; P.t = S.t; u.wait = 0; u.path = []; } } }
+    if (u.sup >= SENTRY.low && !truce(S) && (P.look = (P.look || 0) - dt) <= 0) { P.look = .6; let bd = SENTRY.spot; for (const e of S.u) if (prey(S, u, e) && !(P.no === e.id && P.nt > S.t) && canSee(S, u.team, e) && dist(e.x, e.y, P.x, P.y) < SENTRY.leash) { const d = dist(e.x, e.y, u.x, u.y) * (u.type === 'destroyer' && e.type === 'sub' ? .5 : 1); if (d < bd) { bd = d; q = e; } } if (q) { P.q = q.id; P.t = S.t; u.wait = 0; u.path = []; } } }
   if (q) { if (!canSee(S, u.team, q)) return null; if (!hunt(S, u, q, dt)) { P.no = q.id; P.nt = S.t + 30; P.q = 0; return null; } return q; }
   if (!u.path.length && dist(u.x, u.y, P.x, P.y) > 60 && (u.wait -= dt) <= 0) { u.wait = 4; if (seaRoute(S, u, P.x, P.y)) { const z = u.path[u.path.length - 1]; if (z) { P.x = z[0]; P.y = z[1]; } } } return null;
 }
@@ -1282,7 +1342,7 @@ function ship(S, u, dt) {
 // Submarines go for ships and nothing else; destroyers for submarines first; battleships for whatever is nearest, on land as well.
 function seaTarget(S, u) {
   if (truce(S)) return null; const R = RANGE[u.type]; let best = null, bd = 1e9; for (const e of S.u) { if (e.team === u.team || e.hp <= 0 || (u.type === 'sub' && !isShip(e)) || (u.type === 'battle' && e.type === 'sub')) continue; let d = dist(u.x, u.y, e.x, e.y); if (d > R || !canSee(S, u.team, e)) continue; if (isShip(e)) d *= e.type === 'sub' ? .3 : .6; if (d < bd) { bd = d; best = e; } }
-  if (u.type !== 'sub') for (const b of S.b) if (b.team !== u.team && isBase(b) && (u.team || b.seen)) { const d = dist(u.x, u.y, b.x, b.y) * (u.type === 'battle' ? .8 : 1.1); if (d < R && d < bd) { bd = d; best = b; } } return best;
+  if (u.type !== 'sub') for (const b of S.b) if (foes(S, b.team, u.team) && isBase(b) && (u.team || b.seen)) { const d = dist(u.x, u.y, b.x, b.y) * (u.type === 'battle' ? .8 : 1.1); if (d < R && d < bd) { bd = d; best = b; } } return best;
 }
 function refit(S, u, dt) { // fuel and repairs in harbour, or fuel from a tanker lying close by
   const b = harbours(S, u.team).find(b => inPort(b, u)); if (b && u.hp < u.max && u.hot <= 0) u.hp = Math.min(u.max, u.hp + (u.type === 'battle' ? 9 : 5) * dt); if (!warship(u) || u.sup > 99.5) return; const K = SHIP[u.type]; let n = Math.min(100 - u.sup, 9 * dt);
@@ -1357,20 +1417,34 @@ function toShip(S, u, dt) {
 function special(S, u, dt) {
   const o = u.ord, stop = why => { u.ord = null; u.path = []; u.plant = 0; if (why) say(S, u.team, why, u.x, u.y, 'bad'); };
   if (o.k === 'board') { const c = byId(S, o.id); if (!c || c.hp <= 0) return stop(); const z = quay(S, c), pier = z && z.pier && Math.max(Math.abs(u.x - z.x) - z.w * 8, Math.abs(u.y - z.y) - z.h * 8) < 34; if ((pier || dist(c.x, c.y, u.x, u.y) < 165) && c.v < 6) { if (!roomIn(c, u)) return stop('That ship is full'); if (pier) { if (S.t < (c.gang || 0)) { u.path = []; return; } c.gang = S.t + .7; } c.due = (c.due || 0) + (u.type === 'tank' ? 2 : 1); u.ord = null; u.path = []; u.tgt = 0; u.dash = null; u.gone = true; c.auto = false; c.job = null; S.lb.push({ x: pier ? z.pier[2] : u.x, y: pier ? z.pier[3] : u.y, sx: u.x, sy: u.y, tx: c.x, ty: c.y, id: c.id, u, team: u.team }); ev(S, 'boat', { x: u.x, y: u.y, team: u.team }); return; } if (walk(S, u, dt)) { if ((u.wait += dt) > 25) stop('The ship is too far from the shore to board'); } return; }
+  if (o.k === 'raze') return burn(S, u, dt, stop);
   if (o.k === 'nest') { if (!walk(S, u, dt)) return; const z = nestSpot(S, u.team, o.x, o.y); if (!z) return stop('No room for an emplacement here'); u.wait += dt; u.plant = u.wait / 6; u.busy = .3; if (u.wait < 6) return; const b = place(S, u.team, 'nest', z[0], z[1]); if (!b) return stop(canPlace(S, u.team, 'nest', z[0], z[1])); if (u.kit) u.kit = 0; else u.sup = Math.max(0, u.sup - NEST.cost); b.stock = 12; return stop(); }
-  const b = byId(S, o.id); if (!b || b.team !== u.team) return stop(); if (!walk(S, u, dt)) return; u.wait += dt; u.plant = u.wait / 4; if (u.wait < 4) return; u.kit = 1; u.sup = Math.min(100, u.sup + b.stock * 4); S.b = S.b.filter(q => q !== b); mapB(S); redraw(S, b); ev(S, 'dig', { x: b.x, y: b.y, team: u.team }); stop();
+  const b = byId(S, o.id); if (!b || foes(S, b.team, u.team)) return stop(); if (!walk(S, u, dt)) return; u.wait += dt; u.plant = u.wait / 4; if (u.wait < 4) return; u.kit = 1; u.sup = Math.min(100, u.sup + b.stock * 4); S.b = S.b.filter(q => q !== b); mapB(S); redraw(S, b); ev(S, 'dig', { x: b.x, y: b.y, team: u.team }); stop();
 }
 function feed(S, u, dt) { u.mov = Math.max(u.mov, 0); if (u.sup < 100 && fed(S, u)) u.sup = Math.min(100, u.sup + 4 * dt); }
 function nestSpot(S, team, x, y) { const X = Math.round(x / T - 1), Y = Math.round(y / T - 1); for (let r = 0; r < 3; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (Math.max(Math.abs(a), Math.abs(b)) === r && !canPlace(S, team, 'nest', X + a, Y + b)) return [X + a, Y + b]; return null; }
 // Rifles set one up where they stand: with full supplies, most of which it takes, or with one they carry.
 function pitch(S, u, x, y) { if (!u || u.type !== 'rifles') return 'Only rifle squads can set one up'; const z = locked(S, u.team, 'nest'); if (z && !u.kit) return z; if (!u.kit && u.sup < 95) return 'That squad needs full supplies first'; x = x === undefined ? u.x : x; y = y === undefined ? u.y : y; if (!nestSpot(S, u.team, x, y)) return S.b.filter(b => b.team === u.team && b.type === 'nest').length >= NEST.most ? 'You have ' + NEST.most + ' emplacements already' : 'No room for an emplacement here'; order(S, u, { k: 'nest', x, y: y + 24 }); u.ord.y = y; return ''; }
-function packUp(S, team, b) { if (!b || b.type !== 'nest' || b.team !== team || !b.built) return 'Nothing to pack up'; let g = null, gd = 420; for (const u of S.u) if (u.team === team && u.type === 'rifles' && !u.kit) { const d = dist(u.x, u.y, b.x, b.y); if (d < gd) { gd = d; g = u; } } if (!g) return 'No rifle squad close enough to carry it'; order(S, g, { k: 'pack', id: b.id, x: b.x, y: b.y + 26 }); return ''; }
+// An abandoned town can be burned down by troops who stand in it, so that nobody gets it.
+function noRaze(S, team, b) { return !b || b.type !== 'town' || b.team !== NOBODY ? 'Only abandoned towns can be razed' : ''; }
+const torches = u => u.type === 'rifles' || u.type === 'commandos';
+function raze(S, team, b, L) { // L: who should do it; otherwise the nearest squad with nothing better to do
+  const e = noRaze(S, team, b); if (e) return e; let g = (L || []).filter(u => u.team === team && torches(u)); if (!g.length) { let bd = 1e9; for (const u of S.u) if (u.team === team && torches(u) && !u.ord && !u.tgt && isleAt(u.x, u.y) === isleAt(b.x, b.y)) { const d = dist(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; g = [u]; } } }
+  if (!g.length) return 'No free rifles or commandos on that land'; for (const u of g) order(S, u, { k: 'raze', id: b.id, x: b.x + (rnd(S) - .5) * 40, y: b.y + (rnd(S) - .5) * 30 }); return '';
+}
+function burn(S, u, dt, stop) {
+  const b = byId(S, u.ord.id); if (!b || b.team !== NOBODY) return stop(b && b.team !== u.team ? 'Somebody else holds that town now' : ''); const there = dist(u.x, u.y, b.x, b.y) < 60; if (!there && !walk(S, u, dt)) return; if (!there) return stop('No way into that town'); u.path = [];
+  const n = S.u.filter(q => q.team === u.team && q.ord && q.ord.k === 'raze' && q.ord.id === b.id && dist(q.x, q.y, b.x, b.y) < 60).length, was = b.fire || 0; b.rz = S.t; b.cp = 0; b.fire = was + dt / 10 * (n > 1 ? (1 + (Math.min(n, 4) - 1) * .4) / n : 1); u.plant = b.fire; u.busy = .3;
+  if ((was * 6 | 0) !== (b.fire * 6 | 0)) ev(S, 'boom', { x: b.x + (rnd(S) - .5) * 60, y: b.y + (rnd(S) - .5) * 60, big: 1 }); if (b.fire < 1) return;
+  ev(S, 'boom', { x: b.x, y: b.y, big: 2 }); say(S, u.team, b.name + ' has been razed', b.x, b.y, 'good'); S.b = S.b.filter(q => q !== b); mapB(S); redraw(S, b); S.tl = 0; S.tv = 0; S.teams[u.team].razed = (S.teams[u.team].razed || 0) + 1; for (const q of S.u) if (q.ord && q.ord.k === 'raze' && q.ord.id === b.id) { q.ord = null; q.path = []; q.plant = 0; }
+}
+function packUp(S, team, b) { if (!b || b.type !== 'nest' || foes(S, b.team, team) || !b.built) return 'Nothing to pack up'; let g = null, gd = 420; for (const u of S.u) if (u.team === team && u.type === 'rifles' && !u.kit) { const d = dist(u.x, u.y, b.x, b.y); if (d < gd) { gd = d; g = u; } } if (!g) return 'No rifle squad close enough to carry it'; order(S, g, { k: 'pack', id: b.id, x: b.x, y: b.y + 26 }); return ''; }
 function nests(S, dt) { for (const b of S.b) if (b.type === 'nest') { if (!b.built) { b.prog += dt / 2; if (b.prog >= 1) { b.built = true; b.prog = 1; redraw(S, b); ev(S, 'built', { x: b.x, y: b.y, team: b.team }); } } else if (b.stock < b.cap) { const d = S.b.find(q => q.team === b.team && q.built && q.stock > 20 && feeds(q) && dist(q.x, q.y, b.x, b.y) < reachR(q)); if (d) { const n = Math.min(2 * dt, b.cap - b.stock); d.stock -= n; b.stock += n; } } } }
 
 // ---------- missiles ----------
 function rockets(S, b, dt) {
   const K = ARM(b), big = b.type === 'silo'; b.cool = Math.max(0, b.cool - dt); if (!big && volley(S, b, dt)) return; let q = b.goal ? byId(S, b.goal) : null; if (b.goal && (!q || q.team === b.team || q.team === NOBODY || (!q.w && (q.hp <= 0 || !canSee(S, b.team, q) || reachOf(b, q.x, q.y))))) { b.goal = 0; q = null; } b.now = 0;
-  if (!big && !q && !b.spot) { let bd = K.range; for (const z of S.b) if (z.team !== b.team && isBase(z) && (b.team || z.seen)) { const d = dist(b.x, b.y, z.x, z.y); if (d < bd && d > K.min) { bd = d; q = z; } } for (const z of S.u) if (z.team !== b.team && (isShip(z) || z.type === 'tank' || z.type === 'train' || z.type === 'artillery') && canSee(S, b.team, z)) { const d = dist(b.x, b.y, z.x, z.y) * .7; if (d < bd && d > K.min) { bd = d; q = z; } } } // a silo only fires when told to
+  if (!big && !q && !b.spot) { let bd = K.range; for (const z of S.b) if (foes(S, z.team, b.team) && isBase(z) && (b.team || z.seen)) { const d = dist(b.x, b.y, z.x, z.y); if (d < bd && d > K.min) { bd = d; q = z; } } for (const z of S.u) if (foes(S, z.team, b.team) && (isShip(z) || z.type === 'tank' || z.type === 'train' || z.type === 'artillery') && canSee(S, b.team, z)) { const d = dist(b.x, b.y, z.x, z.y) * .7; if (d < bd && d > K.min) { bd = d; q = z; } } } // a silo only fires when told to
   if (!q && !b.spot) return; const x = q ? q.x : b.spot[0], y = q ? q.y : b.spot[1], t = turnTo(b.aim || 0, Math.atan2(y - b.y, x - b.x)); b.now = q ? q.id : -1; b.aim = (b.aim || 0) + clamp(t, -1.2 * dt, 1.2 * dt); if ((!big && Math.abs(t) > .12) || b.cool > 0 || b.stock < K.shell) return; if (!big) return barrage(S, b, q, x, y, dt);
   b.stock -= K.shell; b.cool = K.every; b.fired = S.t; const l = dist(b.x, b.y, x, y) / K.speed + 2.2; S.ms.push({ id: S.id++, x: b.x, y: b.y, sx: b.x, sy: b.y, tx: x + (rnd(S) - .5) * 26, ty: y + (rnd(S) - .5) * 26, to: q ? q.id : 0, t: 0, l, team: b.team, big, hp: 46 }); ev(S, 'launch', { x: b.x, y: b.y, big, team: b.team });
   S.teams[b.team].missiles = (S.teams[b.team].missiles || 0) + 1; { const foe = q ? q.team : -1; if (foe >= 0) alarm(S, foe, 'ms', 'A large missile is on its way', x, y, 5); if (!q) b.spot = null; spent(b); }
@@ -1394,14 +1468,14 @@ function flights(S, dt) {
   intercept(S, dt);
   for (const m of S.ms) { m.t += dt; if (m.to && !m.big) { const q = byId(S, m.to); if (q && !q.w && q.hp > 0) { m.tx += clamp(q.x - m.tx, -90 * dt, 90 * dt); m.ty += clamp(q.y - m.ty, -90 * dt, 90 * dt); } } const z = Math.min(1, m.t / m.l), k = m.big ? z * z * (3 - 2 * z) * .6 + z * .4 : z; m.x = m.sx + (m.tx - m.sx) * k; m.y = m.sy + (m.ty - m.sy) * k; }
   const hit = S.ms.filter(m => m.t >= m.l && m.hp > 0); S.ms = S.ms.filter(m => m.t < m.l && m.hp > 0); for (const m of hit) { strike(S, m); if (S.over) return; }
-  for (const q of S.to) { q.t -= dt; const e = byId(S, q.id); if (e && e.hp > 0) q.dir += clamp(turnTo(q.dir, Math.atan2(e.y - q.y, e.x - q.x)), -.7 * dt, .7 * dt); q.x += Math.cos(q.dir) * TORP.speed * dt; q.y += Math.sin(q.dir) * TORP.speed * dt; if (!geo.sea[tileAt(q.x, q.y)]) q.t = 0; for (const s of S.u) if (q.t > 0 && isShip(s) && s.hp > 0 && s.team !== q.team && dist(s.x, s.y, q.x, q.y) < (s.type === 'battle' ? 32 : 22)) { q.t = 0; ev(S, 'splash', { x: q.x, y: q.y }); hurt(S, s, TORP.dmg * (.8 + rnd(S) * .4), q.team); } } S.to = S.to.filter(q => q.t > 0);
+  for (const q of S.to) { q.t -= dt; const e = byId(S, q.id); if (e && e.hp > 0) q.dir += clamp(turnTo(q.dir, Math.atan2(e.y - q.y, e.x - q.x)), -.7 * dt, .7 * dt); q.x += Math.cos(q.dir) * TORP.speed * dt; q.y += Math.sin(q.dir) * TORP.speed * dt; if (!geo.sea[tileAt(q.x, q.y)]) q.t = 0; for (const s of S.u) if (q.t > 0 && isShip(s) && s.hp > 0 && foes(S, s.team, q.team) && dist(s.x, s.y, q.x, q.y) < (s.type === 'battle' ? 32 : 22)) { q.t = 0; ev(S, 'splash', { x: q.x, y: q.y }); hurt(S, s, TORP.dmg * (.8 + rnd(S) * .4), q.team); } } S.to = S.to.filter(q => q.t > 0);
 }
 function strike(S, m) {
   const K = m.big ? SILO : SITE; ev(S, 'boom', { x: m.tx, y: m.ty, big: m.big ? 3 : 1, nuke: m.big ? 1 : 0 }); blast(S, m.tx, m.ty, K.splash, m.big ? 700 : 70, m.team);
-  for (const u of S.u) if (u.team !== m.team && u.hp > 0) { const d = dist(u.x, u.y, m.tx, m.ty); if (d < K.splash) hurt(S, u, (m.big ? 260 : K.dmg) * (1 - d / K.splash * .6) * cover(S, u) * steel(u, 1.6), m.team); }
-  for (const p of S.pl) if (p.team !== m.team && p.alt < .3 && dist(p.x, p.y, m.tx, m.ty) < K.splash) hurtPlane(S, p, m.big ? 200 : 40, m.team);
-  for (const b of S.b.slice()) if (b.team !== m.team && b.team !== NOBODY && Math.abs(m.tx - b.x) < b.w * 8 + (m.big ? 34 : 12) && Math.abs(m.ty - b.y) < b.h * 8 + (m.big ? 34 : 12)) { S.teams[b.team].bombed = S.teams[b.team].struck = S.t; hurt(S, b, K.dmg * (b.type === 'hq' ? .4 : 1), m.team); if (S.over) return; }
-  if (m.big) { const X = (m.tx / T) | 0, Y = (m.ty / T) | 0; let cut = null; for (let b = -3; b < 4; b++) for (let a = -3; a < 4; a++) { const i = (Y + b) * W + X + a; if (inMap(X + a, Y + b) && Math.hypot(a, b) < 3.2 && wayAt(S, i) && wayTeam(S, i) !== m.team) cut = breakWay(S, i, m.team); } if (cut) say(S, cut[0], 'A missile tore up your ' + cut[1] + '. Engineers will repair it', m.tx, m.ty, 'bad'); }
+  for (const u of S.u) if (foes(S, u.team, m.team) && u.hp > 0) { const d = dist(u.x, u.y, m.tx, m.ty); if (d < K.splash) hurt(S, u, (m.big ? 260 : K.dmg) * (1 - d / K.splash * .6) * cover(S, u) * steel(u, 1.6), m.team); }
+  for (const p of S.pl) if (foes(S, p.team, m.team) && p.alt < .3 && dist(p.x, p.y, m.tx, m.ty) < K.splash) hurtPlane(S, p, m.big ? 200 : 40, m.team);
+  for (const b of S.b.slice()) if (foes(S, b.team, m.team) && b.team !== NOBODY && Math.abs(m.tx - b.x) < b.w * 8 + (m.big ? 34 : 12) && Math.abs(m.ty - b.y) < b.h * 8 + (m.big ? 34 : 12)) { S.teams[b.team].bombed = S.teams[b.team].struck = S.t; hurt(S, b, K.dmg * (b.type === 'hq' ? .4 : 1), m.team); if (S.over) return; }
+  if (m.big) { const X = (m.tx / T) | 0, Y = (m.ty / T) | 0; let cut = null; for (let b = -3; b < 4; b++) for (let a = -3; a < 4; a++) { const i = (Y + b) * W + X + a; if (inMap(X + a, Y + b) && Math.hypot(a, b) < 3.2 && wayAt(S, i) && foes(S, wayTeam(S, i), m.team)) cut = breakWay(S, i, m.team); } if (cut) say(S, cut[0], 'A missile tore up your ' + cut[1] + '. Engineers will repair it', m.tx, m.ty, 'bad'); }
 }
 function downed(S, t, m) {
   ev(S, 'boom', { x: m.x, y: m.y - upOf(m), big: m.big ? 2 : 1, air: 1 }); const A = S.teams[t]; if (m.big || S.t > (A.shotSay || 0)) { A.shotSay = S.t + 6; say(S, t, m.big ? 'Silo missile shot down' : 'Missile shot down', m.x, m.y, 'good'); } A.stopped = (A.stopped || 0) + 1;
@@ -1411,13 +1485,13 @@ function intercept(S, dt) { // SAM sites fire, and their interceptors chase
   for (const b of S.b) { if (b.type !== 'sam' || !b.built || b.team === NOBODY) continue; b.gap = Math.max(0, (b.gap || 0) - dt); b.tubes = Math.min(SAM.tubes, (b.tubes === undefined ? SAM.tubes : b.tubes) + dt / SAM.load); if (b.gap > 0 || b.tubes < 1 || b.stock < SAM.shell || !live.length) continue;
     let best = null, bv = -1e9; for (const m of live) { const left = m.l - m.t; if (m.team === b.team || left < .3 || dist(m.x, m.y, b.x, b.y) > SAM.range || L.filter(q => q.to === m.id && q.team === b.team).length >= (m.big ? 2 : 1)) continue; const v = (m.big ? 100 : 0) - left; if (v > bv) { bv = v; best = m; } }
     if (!best) continue; b.gap = SAM.every; b.tubes--; b.stock -= SAM.shell; b.fired = S.t; b.aim = Math.atan2(best.y - upOf(best) - b.y, best.x - b.x); const x = b.x + Math.cos(b.aim) * 12, y = b.y + Math.sin(b.aim) * 8; L.push({ id: S.id++, x, y, h: 34, dx: Math.cos(b.aim), dy: -.8, to: best.id, team: b.team, t: 0 }); ev(S, 'sam', { x, y: y - 30, dir: b.aim, team: b.team }); }
-  for (const q of L) { q.t += dt; let m = live.find(m => m.id === q.to && m.hp > 0); if (!m) { m = live.find(m => m.hp > 0 && m.team !== q.team && m.l - m.t > .2 && dist(m.x, m.y, q.x, q.y) < 260 && !L.some(z => z !== q && z.to === m.id)); if (!m) { q.t = 99; ev(S, 'boom', { x: q.x, y: q.y - q.h, big: 1, air: 1 }); continue; } q.to = m.id; } // its target is gone: take another close by, or burst
+  for (const q of L) { q.t += dt; let m = live.find(m => m.id === q.to && m.hp > 0); if (!m) { m = live.find(m => m.hp > 0 && foes(S, m.team, q.team) && m.l - m.t > .2 && dist(m.x, m.y, q.x, q.y) < 260 && !L.some(z => z !== q && z.to === m.id)); if (!m) { q.t = 99; ev(S, 'boom', { x: q.x, y: q.y - q.h, big: 1, air: 1 }); continue; } q.to = m.id; } // its target is gone: take another close by, or burst
     const a = m.x - q.x, c = m.y - q.y, z = upOf(m) - q.h, d = Math.hypot(a, c, z), go = SAM.speed * Math.min(1, .45 + q.t * 1.4) * dt; q.dx = a / (d || 1); q.dy = (c - z) / (d || 1); if (d > go + 8) { q.x += a / d * go; q.y += c / d * go; q.h += z / d * go; if (q.t > 4) q.t = 99; continue; }
     q.t = 99; if (rnd(S) < SAM.hit) { m.hp -= SAM.dmg; if (m.hp <= 0) { downed(S, q.team, m); continue; } } ev(S, 'boom', { x: m.x, y: m.y - upOf(m), big: 1, air: 1 }); }
   S.sm = L.filter(q => q.t < 90);
 }
 function stopRockets(S) { // anti-air guns, hubs and destroyers fire at missiles that pass
-  if (!S.ms.length) return; const G0 = S.b.filter(b => (b.type === 'aa' || b.hub) && b.built && b.stock > 1).concat(S.u.filter(u => u.type === 'destroyer' && u.hp > 0)); for (const g of G0) { if (g.shotT > S.t - .4) continue; const m = S.ms.find(m => m.team !== g.team && m.hp > 0 && dist(m.x, m.y, g.x, g.y) < (g.w ? AA.range : 215)); if (!m) continue; g.shotT = S.t; if (g.w) g.stock -= AA.shot; const y = m.y - upOf(m); if (g.type === 'aa') { g.aim = Math.atan2(y - g.y, m.x - g.x); g.fired = S.t; } ev(S, 'flak', { x: m.x, y, bx: g.x, by: g.y, id: g.id }); if (rnd(S) < .6) m.hp -= 10 * (.5 + rnd(S)); if (m.hp <= 0) downed(S, g.team, m); }
+  if (!S.ms.length) return; const G0 = S.b.filter(b => (b.type === 'aa' || b.hub) && b.built && b.stock > 1).concat(S.u.filter(u => u.type === 'destroyer' && u.hp > 0)); for (const g of G0) { if (g.shotT > S.t - .4) continue; const m = S.ms.find(m => foes(S, m.team, g.team) && m.hp > 0 && dist(m.x, m.y, g.x, g.y) < (g.w ? AA.range : 215)); if (!m) continue; g.shotT = S.t; if (g.w) g.stock -= AA.shot; const y = m.y - upOf(m); if (g.type === 'aa') { g.aim = Math.atan2(y - g.y, m.x - g.x); g.fired = S.t; } ev(S, 'flak', { x: m.x, y, bx: g.x, by: g.y, id: g.id }); if (rnd(S) < .6) m.hp -= 10 * (.5 + rnd(S)); if (m.hp <= 0) downed(S, g.team, m); }
 }
 
 // ---------- mines ----------
@@ -1428,7 +1502,7 @@ function planMines(S, team, sea, ax, ay, bx, by) { // a single one, or a row of 
   const most = K.most - minesOf(S, team, sea); return { l: L.slice(0, Math.max(0, most)), cost: Math.min(L.length, Math.max(0, most)) * K.cost, er: L.length && most < 1 ? 'You have ' + K.most + ' of these already' : L.length ? '' : sea ? 'Sea mines go in open water' : 'No room for a mine here' };
 }
 function layMines(S, team, sea, P) { const z = locked(S, team, sea ? 'seamine' : 'mine'), h = hq(S, team); if (z) return z; if (P.er) return P.er; if (!h || h.stock < P.cost) return 'Not enough resources: this needs ' + P.cost; h.stock -= P.cost; const ids = []; for (const [x, y] of P.l) { ids.push(S.id); S.mn.push({ id: S.id++, x, y, team, sea: sea ? 1 : 0, on: 0, f: [] }); } gang(S, 'm', ids); return ''; }
-function setOff(S, q) { const K = q.sea ? SEAM : MINE; q.gone = 1; ev(S, 'boom', { x: q.x, y: q.y, big: q.sea ? 2 : 1, shell: 1, wet: q.sea }); for (const u of S.u) if (u.team !== q.team && u.hp > 0 && isShip(u) === !!q.sea) { const d = u.type === 'convoy' ? Math.min(...[0, 1, 2].map(k => { const p = truckPos(u, k); return dist(p.x, p.y, q.x, q.y); })) : dist(u.x, u.y, q.x, q.y); if (d < K.splash) hurt(S, u, K.dmg * (1 - d / K.splash * .5) * (u.type === 'tank' ? 1.5 : u.type === 'convoy' ? .8 : 1), q.team); } }
+function setOff(S, q) { const K = q.sea ? SEAM : MINE; q.gone = 1; ev(S, 'boom', { x: q.x, y: q.y, big: q.sea ? 2 : 1, shell: 1, wet: q.sea }); for (const u of S.u) if (foes(S, u.team, q.team) && u.hp > 0 && isShip(u) === !!q.sea) { const d = u.type === 'convoy' ? Math.min(...[0, 1, 2].map(k => { const p = truckPos(u, k); return dist(p.x, p.y, q.x, q.y); })) : dist(u.x, u.y, q.x, q.y); if (d < K.splash) hurt(S, u, K.dmg * (1 - d / K.splash * .5) * (u.type === 'tank' ? 1.5 : u.type === 'convoy' ? .8 : 1), q.team); } }
 function mines(S, dt) {
   const war = !truce(S); S.mnT = (S.mnT || 0) - dt; const slow = S.mnT <= 0; if (slow) S.mnT = .5; if (!S.mn.length) return;
   if (war) for (const u of S.u) { if (u.hp <= 0 || u.type === 'train') continue; const sh = isShip(u); for (const q of S.mn) { if (!q.on || q.gone || q.team === u.team || sh !== !!q.sea || Math.abs(q.x - u.x) > 130 || Math.abs(q.y - u.y) > 130) continue; const K = q.sea ? SEAM : MINE; if (u.type === 'convoy' ? [0, 1, 2].some(k => { const p = truckPos(u, k); return dist(p.x, p.y, q.x, q.y) < K.near; }) : dist(u.x, u.y, q.x, q.y) < K.near) { setOff(S, q); if (S.over) return; continue; }
@@ -1454,7 +1528,7 @@ function nextTech(S, t) { const A = S.teams[t], h = hq(S, t), f = A.foe >= 0 && 
 
 // ---------- the computer at sea ----------
 function coast(S, tm, h, to) { const z = isleAt(h.x, h.y), X = (h.x / T) | 0, Y = (h.y / T) | 0, L = []; for (let y = Math.max(3, Y - 70); y < Math.min(H - 4, Y + 70); y++) for (let x = Math.max(3, X - 70); x < Math.min(W - 4, X + 70); x++) { const i = y * W + x; if (geo.isle[i] === z && ((geo.deep[i + 3] | geo.deep[i - 3] | geo.deep[i + 3 * W] | geo.deep[i - 3 * W]) > 0)) L.push([dist(x, y, X, Y) + (to ? dist(x * T, y * T, to.x, to.y) / T * .25 : 0), x, y]); } L.sort((a, b) => a[0] - b[0]); for (let k = 0; k < L.length && k < 900; k += k < 80 ? 1 : 5) if (!canPlace(S, tm, 'harbour', L[k][1] - 2, L[k][2] - 2)) return [L[k][1] - 2, L[k][2] - 2]; return null; }
-function beach(S, tm, f, from) { const z = isleAt(f.x, f.y), X = (f.x / T) | 0, Y = (f.y / T) | 0; let best = null, bs = 1e9; for (let y = Math.max(3, Y - 80); y < Math.min(H - 4, Y + 80); y += 2) for (let x = Math.max(3, X - 80); x < Math.min(W - 4, X + 80); x += 2) { const i = y * W + x; if (geo.isle[i] !== z || !S._.reach[i] || ![i + 2, i - 2, i + 2 * W, i - 2 * W].some(j => geo.sea[j])) continue; const o = seaNear(i, 2, 7); if (o < 0 || dist(cx(o), cy(o), cx(i), cy(i)) > 120) continue; const d = dist(x, y, X, Y); if (d < 16) continue; const v = d + dist(x * T, y * T, from.x, from.y) / T * .2 + hash(x, y, S.t | 0) * 14; if (v < bs && !S.b.some(b => b.team !== tm && b.team !== NOBODY && dist(b.x, b.y, x * T, y * T) < 170)) { bs = v; best = [x * T, y * T]; } } return best; }
+function beach(S, tm, f, from) { const z = isleAt(f.x, f.y), X = (f.x / T) | 0, Y = (f.y / T) | 0; let best = null, bs = 1e9; for (let y = Math.max(3, Y - 80); y < Math.min(H - 4, Y + 80); y += 2) for (let x = Math.max(3, X - 80); x < Math.min(W - 4, X + 80); x += 2) { const i = y * W + x; if (geo.isle[i] !== z || !S._.reach[i] || ![i + 2, i - 2, i + 2 * W, i - 2 * W].some(j => geo.sea[j])) continue; const o = seaNear(i, 2, 7); if (o < 0 || dist(cx(o), cy(o), cx(i), cy(i)) > 120) continue; const d = dist(x, y, X, Y); if (d < 16) continue; const v = d + dist(x * T, y * T, from.x, from.y) / T * .2 + hash(x, y, S.t | 0) * 14; if (v < bs && !S.b.some(b => foes(S, b.team, tm) && b.team !== NOBODY && dist(b.x, b.y, x * T, y * T) < 170)) { bs = v; best = [x * T, y * T]; } } return best; }
 function thinkSea(S, tm, h, foe, over, busy, towns) {
   const A = S.teams[tm], ports = S.b.filter(b => b.team === tm && b.port), home = ports.find(b => b.built && b.linked), of = t => S.u.filter(u => u.team === tm && u.type === t), n = t => of(t).length + A.queue.filter(q => q.type === t).length, wait = A.queue.some(q => !q.by);
   if (locked(S, tm, 'harbour')) return; if (!ports.length && !busy && S.t > (over ? 240 : 1000) && S.t > (A.portT || 0) && h.stock >= COST.harbour + 25 && towns > 0) { A.portT = S.t + 60; const p = coast(S, tm, h, over ? foe : null); if (p) place(S, tm, 'harbour', p[0], p[1]); else A.portT = S.t + 400; }
@@ -1463,9 +1537,9 @@ function thinkSea(S, tm, h, foe, over, busy, towns) {
   const c = over && of('cargo')[0], I = A.inv; if (!c) A.inv = null; else if (!I) { const free = S.u.filter(u => u.team === tm && u.type === 'rifles' && !u.cap && !u.grp && !u.inv && u.sup > 60 && u.hp > 60 && isleAt(u.x, u.y) === isleAt(h.x, h.y)); if (home && S.t > S.setup - 30 && S.t > (A.invT || 0) && free.length > 6) { const L = free.slice(0, HOLD.room); for (const u of L) { u.inv = 1; u.def = 0; } c.auto = false; c.job = null; c.riders = c.riders || []; if (!inPort(home, c)) { const [x, y] = berth(S, home, c); order(S, c, { k: 'move', x, y }); } A.inv = { k: 'load', t: S.t, l: L.map(u => u.id) }; } else if (!c.auto && S.t > (A.invT || 0) - 40) c.auto = true; }
   else if (I.k === 'load') { const L = I.l.map(i => S.u.find(u => u.id === i)).filter(Boolean); if (c.v < 2 && !c.ord) for (const u of L) if (!u.ord || u.ord.k !== 'board') order(S, u, { k: 'board', id: c.id, x: c.x, y: c.y }); if (!S.lb.some(q => q.team === tm) && (!L.length || S.t - I.t > 130)) { for (const u of L) { u.inv = 0; u.ord = null; } const p = c.riders.length > 2 && beach(S, tm, foe, c); if (p) { order(S, c, { k: 'land', x: p[0], y: p[1] }); I.k = 'sail'; I.t = S.t; } else if (S.t - I.t > 200) { for (const q of c.riders) q.u.inv = 0; order(S, c, { k: 'land', x: h.x, y: h.y }); A.inv = null; A.invT = S.t + 90; } } }
   else if (!c.riders.length && !S.lb.some(q => q.team === tm)) { A.inv = null; A.invT = S.t + 100; for (const u of S.u) if (u.team === tm && u.inv) { u.inv = 0; u.over = 1; } A.landed = (A.landed || 0) + 1; } else if (!c.ord && c.v < 1) { const p = beach(S, tm, foe, c); if (p && I.n !== 4) { I.n = (I.n || 0) + 1; order(S, c, { k: 'land', x: p[0], y: p[1] }); } else { A.inv = null; A.invT = S.t + 60; } } // no luck there: try another beach
-  for (const u of S.u) if (u.team === tm && u.over && !u.ord && !u.tgt) { let g = null, bd = 1e9; for (const b of S.b) if (b.team !== tm && b.team !== NOBODY && isleAt(b.x, b.y) === isleAt(u.x, u.y)) { const d = dist(b.x, b.y, u.x, u.y) * (b.team === A.foe ? 1 : 1.5); if (d < bd) { bd = d; g = b; } } if (g) order(S, u, { k: 'move', x: g.x + (rnd(S) - .5) * 90, y: g.y + 30 + (rnd(S) - .5) * 60 }); }
+  for (const u of S.u) if (u.team === tm && u.over && !u.ord && !u.tgt) { let g = null, bd = 1e9; for (const b of S.b) if (foes(S, b.team, tm) && b.team !== NOBODY && isleAt(b.x, b.y) === isleAt(u.x, u.y)) { const d = dist(b.x, b.y, u.x, u.y) * (b.team === A.foe ? 1 : 1.5); if (d < bd) { bd = d; g = b; } } if (g) order(S, u, { k: 'move', x: g.x + (rnd(S) - .5) * 90, y: g.y + 30 + (rnd(S) - .5) * 60 }); }
   // warships look for trouble, and come home for fuel
-  for (const u of S.u) if (u.team === tm && warship(u) && !u.tgt) { if (u.sup < 35) { if (!u.ord) fallBack(S, u); continue; } if (u.ord || S.t < S.setup || (u.nap = (u.nap || 0) - 1) > 0) continue; u.nap = 12; let g = null, bd = 4200; for (const e of S.u) if (e.team !== tm && isShip(e) && canSee(S, tm, e)) { const d = dist(e.x, e.y, u.x, u.y) * .5; if (d < bd) { bd = d; g = e; } } for (const b of S.b) if (b.team !== tm && b.team !== NOBODY && (b.port || (u.type === 'battle' && isBase(b)))) { const d = dist(b.x, b.y, u.x, u.y) * (b.team === A.foe ? .7 : 1); if (d < bd && (b.port || seaNear(tileAt(b.x, b.y), 3, 26) >= 0)) { bd = d; g = b; } } if (g) { const a = Math.atan2(u.y - g.y, u.x - g.x), r = RANGE[u.type] * .7; order(S, u, { k: 'move', x: clamp(g.x + Math.cos(a) * r, 40, W * T - 40), y: clamp(g.y + Math.sin(a) * r, 40, H * T - 40) }); } }
+  for (const u of S.u) if (u.team === tm && warship(u) && !u.tgt) { if (u.sup < 35) { if (!u.ord) fallBack(S, u); continue; } if (u.ord || S.t < S.setup || (u.nap = (u.nap || 0) - 1) > 0) continue; u.nap = 12; let g = null, bd = 4200; for (const e of S.u) if (foes(S, e.team, tm) && isShip(e) && canSee(S, tm, e)) { const d = dist(e.x, e.y, u.x, u.y) * .5; if (d < bd) { bd = d; g = e; } } for (const b of S.b) if (foes(S, b.team, tm) && b.team !== NOBODY && (b.port || (u.type === 'battle' && isBase(b)))) { const d = dist(b.x, b.y, u.x, u.y) * (b.team === A.foe ? .7 : 1); if (d < bd && (b.port || seaNear(tileAt(b.x, b.y), 3, 26) >= 0)) { bd = d; g = b; } } if (g) { const a = Math.atan2(u.y - g.y, u.x - g.x), r = RANGE[u.type] * .7; order(S, u, { k: 'move', x: clamp(g.x + Math.cos(a) * r, 40, W * T - 40), y: clamp(g.y + Math.sin(a) * r, 40, H * T - 40) }); } }
 }
 
 // ---------- one step of time ----------
@@ -1475,11 +1549,12 @@ function step(S, dt) {
   if ((S.tv -= dt) <= 0) { S.tv = .25; look(S); }
   if ((S.tl -= dt) <= 0) { S.tl = 1; for (let t = 0; t < TEAMS; t++) links(S, t); }
   if ((S.ta -= dt) <= 0) { S.ta = 1; platform(S); if ((S.t | 0) % 4 === 0) for (let t = 0; t < TEAMS; t++) if (hq(S, t)) sendTrucks(S, t); S.due = S.teams.map((A, t) => t).filter(t => S.teams[t].ai); }
+  courts(S, dt); if (S.over) return;
   if (S.due && S.due.length) think(S, S.due.shift()); // one army a step, so that no step takes long
   for (const b of S.b) if (prize(b)) town(S, b, dt); else if (b.type === 'refinery' && b.built) { const n = Math.min(b.oil, REF.rate * dt, REF.cap - b.fuel); b.work = n > 0; if (n > 0) { b.oil -= n; b.fuel += n; S.teams[b.team].fuelled = (S.teams[b.team].fuelled || 0) + n; } }
   if (!truce(S)) for (const b of S.b) if (b.type === 'hq' || ((b.fort || b.hub || (b.type === 'nest' && b.built)) && b.stock > 1)) {
     if (b.hub) { hubGuns(S, b, dt); if (S.over) return; continue; }
-    b.cool -= dt; if (b.cool > 0) continue; b.cool = .5; const nst = b.type === 'nest'; let e = null, bd = b.fort ? FORT.range : nst ? NEST.range : 116; for (const u of S.u) if (u.team !== b.team && u.hp > 0 && u.type !== 'sub' && canSee(S, b.team, u)) { const d = dist(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; e = u; } } if (!e) continue;
+    b.cool -= dt; if (b.cool > 0) continue; b.cool = .5; const nst = b.type === 'nest'; let e = null, bd = b.fort ? FORT.range : nst ? NEST.range : 116; for (const u of S.u) if (foes(S, u.team, b.team) && u.hp > 0 && u.type !== 'sub' && canSee(S, b.team, u)) { const d = dist(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; e = u; } } if (!e) continue;
     if (b.fort || nst) { b.stock -= nst ? NEST.shot : FORT.shot; b.aim = Math.atan2(e.y - b.y, e.x - b.x); b.fired = S.t; } ev(S, 'shot', { x: b.fort ? b.x + Math.cos(b.aim) * 26 : nst ? b.x + Math.cos(b.aim) * 13 : b.x - 18, y: b.fort ? b.y + Math.sin(b.aim) * 18 : nst ? b.y + Math.sin(b.aim) * 9 : b.y - 14, tx: e.x, ty: e.y, team: b.team, id: b.id, to: e.id, n: b.fort ? 4 : 3, f: 1, big: b.fort }); hurt(S, e, (b.fort ? FORT.dmg : nst ? NEST.dmg : 5) * (.5 + rnd(S)) * cover(S, e) * steel(e, b.fort ? 1 : .7), b.team); if (S.over) return;
   }
   if (!truce(S)) for (const b of S.b) if (b.built) { if (b.type === 'heavy') heavy(S, b, dt); else if (b.type === 'site' || b.type === 'silo') rockets(S, b, dt); }
@@ -1489,7 +1564,7 @@ function step(S, dt) {
   for (const u of S.u) {
     WT = u.team;
     if (u.hp <= 0) continue; u.mov = Math.max(0, u.mov - dt); u.fire = Math.max(0, u.fire - dt); u.hot = Math.max(0, u.hot - dt); u.rev = Math.max(0, u.rev - dt); if (u.busy) u.busy = Math.max(0, u.busy - dt); if (u.got) u.got = Math.max(0, u.got - dt);
-    if (u.ride && tryBoard(S, u)) continue; if (u.lift && toShip(S, u, dt)) continue; if (u.ord && (u.ord.k === 'board' || u.ord.k === 'nest' || u.ord.k === 'pack')) { special(S, u, dt); if (!u.gone) feed(S, u, dt); continue; } if (SHIP[u.type]) ship(S, u, dt); else if (u.type === 'train') train_(S, u, dt); else if (u.type === 'convoy') convoy(S, u, dt); else if (u.type === 'engineers') engineers(S, u, dt); else if (u.type === 'artillery') artillery(S, u, dt); else if (u.type === 'tank') tank(S, u, dt); else infantry(S, u, dt);
+    if (u.ride && tryBoard(S, u)) continue; if (u.lift && toShip(S, u, dt)) continue; if (u.ord && (u.ord.k === 'board' || u.ord.k === 'nest' || u.ord.k === 'pack' || u.ord.k === 'raze')) { special(S, u, dt); if (!u.gone) feed(S, u, dt); continue; } if (SHIP[u.type]) ship(S, u, dt); else if (u.type === 'train') train_(S, u, dt); else if (u.type === 'convoy') convoy(S, u, dt); else if (u.type === 'engineers') engineers(S, u, dt); else if (u.type === 'artillery') artillery(S, u, dt); else if (u.type === 'tank') tank(S, u, dt); else infantry(S, u, dt);
     if (S.over) return;
     // eating, and drawing from a depot in reach
     const foot = eats(u); let near = null;
@@ -1504,7 +1579,7 @@ function step(S, dt) {
   S.u = S.u.filter(u => u.hp > 0 && !u.gone);
   for (let a = 0; a < S.u.length; a++) { const u = S.u[a]; if (u.type === 'convoy' || u.type === 'train') continue; const su = isShip(u); for (let b = a + 1; b < S.u.length; b++) { const v = S.u[b]; if (v.type === 'convoy' || v.type === 'train' || isShip(v) !== su || (u.team !== v.team && !su)) continue; const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy), far = su ? 58 : u.type === 'tank' && v.type === 'tank' ? 42 : 30; if (d < far) { const k = (far - d) * (su ? .5 : u.path.length || v.path.length ? .3 : 1.5) * dt, X = d > .1 ? dx / d : Math.cos(u.id), Y = d > .1 ? dy / d : Math.sin(u.id); shove(S, u, -X * k, -Y * k); shove(S, v, X * k, Y * k); } } }
 }
-function shove(S, u, x, y) { WT = u.team; const zz = wallAt(S, tileAt(u.x + x, u.y + y)); if (zz && !(zz.t === u.team && gateAt(S, tileAt(u.x + x, u.y + y)))) return; if (isShip(u)) { if (geo.sea[tileAt(u.x + x, u.y + y)]) { u.x += x; u.y += y; } } else if (walkCost(S, tileAt(u.x + x, u.y + y))) { u.x += x; u.y += y; } }
+function shove(S, u, x, y) { WT = u.team; const zz = wallAt(S, tileAt(u.x + x, u.y + y)); if (zz && !(!foes(S, zz.t, u.team) && gateAt(S, tileAt(u.x + x, u.y + y)))) return; if (isShip(u)) { if (geo.sea[tileAt(u.x + x, u.y + y)]) { u.x += x; u.y += y; } } else if (walkCost(S, tileAt(u.x + x, u.y + y))) { u.x += x; u.y += y; } }
 // The best of many tries for a headquarters: room all round, inside the country, and not on another one's doorstep.
 function settle(S, t) {
   const L = mapOf(S.teams[t].land); let best = null, bs = -1; for (let n = 0; n < 500 && !(best && n > 160); n++) { const i = L[rnd(S) * L.length | 0], x = i % W, y = (i / W) | 0; if (canPlace(S, t, 'hq', x, y)) continue; let v = rnd(S) * 40; for (let b = -14; b < 15; b += 2) for (let a = -14; a < 15; a += 2) if (inMap(x + a, y + b) && LAND[i + a + b * W] === S.teams[t].land && !blocked(S._.terr[i + a + b * W])) v++; if (v > bs) { bs = v; best = [x, y]; } }
@@ -1512,6 +1587,6 @@ function settle(S, t) {
 }
 function enemyHQ(S) { let last = null; for (let t = 1; t < TEAMS; t++) last = settle(S, t); return last; }
 
-root.SL = { loadOn, aboard, noMove, canMove, moveTo, priceKey, fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
+root.SL = { raze, noRaze, roadThere, PACT, pals, foes, bloc, opinion, shared, noPact, pact, gift, betray, pactMax, opOf, loadOn, aboard, noMove, canMove, moveTo, priceKey, fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
 if (typeof module !== 'undefined') module.exports = root.SL;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
