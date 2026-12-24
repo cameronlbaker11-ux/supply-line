@@ -62,7 +62,7 @@ struct Sim {
   std::vector<u8> sees[NATIONS + 1], known; // sees: ticks left of being in sight, for the player's side and each other; known: the player has been there
   std::vector<Event> events; std::vector<int> dirty; bool wayMoved = true, bldMoved = true; float nextLinks = 0, nextLook = 0, nextOwn = 0, nextTown = 0; int ownRow = 0; long tick = 0;
   // looked up, never saved
-  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_, trail; std::unordered_map<int, std::vector<Pt>> track;
+  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
   // ---- setting up
   void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); void rebuild();
   // ---- small things

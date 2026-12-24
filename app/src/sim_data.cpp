@@ -23,7 +23,7 @@ const UInfo UNIT[UTYPES] = {
   {"Heavies", "Rocket teams that break tanks, and ships that come close to shore.", FOOT, {55, 0, 0, 15}, 4, 26, 110, 4, 22, 8, {ROCKET, RIFLE}, 0, 0, T_ARTY, 0, 9},
   {"Convoy", "Three trucks that carry goods by themselves.", WHEEL, {35}, 0, 12, 90, 3, 50, 5, {}, 60, 1, T_NONE, 0, 5},
   {"Fuel truck", "Carries crude oil and fuel.", WHEEL, {45}, 0, 12, 90, 3, 50, 5, {}, 60, 0, T_NONE, 0, 5},
-  {"Artillery", "A gun that finds its own targets far beyond a rifle's reach.", FOOT, {90, 0, 0, 20}, 3, 30, 90, 3, 20, 7, {HOWITZER}, 0, 0, T_ARTY, 0, 3},
+  {"Artillery", "A gun that finds its own targets far beyond a rifle's reach.", FOOT, {90, 0, 0, 20}, 3, 30, 90, 3, 20, 13, {HOWITZER}, 0, 0, T_ARTY, 0, 3},
   {"Troop carrier", "Takes four squads across country, with a machine gun on top.", WHEEL, {50, 10}, 1, 18, 170, 1, 56, 7, {MG}, 0, 4, T_ARMOUR, .02f, 5},
   {"Light tank", "Quick and cheap, and can be dropped from a cargo plane.", TRACK, {80, 10, 20}, 2, 30, 240, 1, 46, 8, {CANNON, MG}, 0, 0, T_ARMOUR, .04f, 3.4f},
   {"Tank", "Breaks through infantry and field works. Runs on fuel.", TRACK, {120, 20, 50}, 3, 48, 520, 1, 35, 8, {CANNON, MG}, 0, 0, T_TANK, .06f, 2.4f},
