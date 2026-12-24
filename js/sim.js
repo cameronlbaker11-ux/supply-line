@@ -371,7 +371,7 @@ function train(S, team, type, at) { // at: a forward base abroad, which pays for
   { const z = locked(S, team, type); if (z) return z; } if (SHIP[type] && !S.b.some(b => b.team === team && b.port && b.built)) return 'Ships need a harbour first';
   if (type === 'tank' && !S.b.some(b => b.team === team && b.type === 'factory' && b.built)) return 'Tanks need a factory first';
   if (type === 'train') { const n = stations(S, team).length, k = S.u.filter(u => u.team === team && u.type === 'train').length + q.queue.filter(z => z.type === 'train').length; if (!n) return 'Trains need a train depot first'; if (k >= n) return 'One train for each train depot: build another'; }
-  if (S.u.filter(u => u.team === team).length + q.queue.length >= UNIT_CAP) return 'Your army is at full size';
+  if (q.ai && S.u.filter(u => u.team === team).length + q.queue.length >= UNIT_CAP) return 'Army is at full size'; // only the computer's, to keep the game fast; the player's is held back by population alone
   if (q.pop < POP[type]) return 'Not enough population'; (P || h).stock -= COST[type]; q.pop -= POP[type]; const Y = P || (at && SHIP[type] && at.team === team && at.port && at.linked ? at : null); q.queue.push(Y ? { type, t: TRAIN[type], at: Y.id } : { type, t: TRAIN[type] }); return '';
 }
 // Headquarters, barracks and factories each take the first order on the list that they can fill, so several are worked on at once.
