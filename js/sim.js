@@ -25,10 +25,10 @@ const eats = u => u.type === 'rifles' || u.type === 'commandos' || u.type === 'a
 // A tank's sup is the fuel in it: 100 is a full tank, which is 10 fuel and about 90 tiles.
 const WELL = { rate: 12 / 60, cap: 48, hp: 200 }, REF = { rate: 40 / 60, cap: 60, hp: 400 }, TANK = { mile: .07, shot: .6, every: 2.4, dmg: 32, wall: 42, fort: 60, armour: 46, splash: 22 };
 const HERE = ['engineers', 'convoy', 'rifles', 'commandos', 'artillery', 'tanker']; // what a forward base abroad can raise
-const fuelCap = b => b.type === 'refinery' ? REF.cap : b.type === 'factory' ? WORKS.cap : b.hub ? HUB.fuel : b.st ? STN.fuel : b.port ? PORT.fuel : b.abase ? 140 : b.air ? 60 : b.type === 'depot' ? 40 : 0, prize = b => b.type === 'town' || b.type === 'well', gate = b => b.y + (b.type === 'hq' || b.type === 'refinery' ? 16 : b.type === 'well' ? 24 : BLD[b.type] ? b.h * 8 - 8 : b.st ? -8 : 0);
+const fuelCap = b => b.type === 'refinery' ? REF.cap : b.type === 'factory' ? WORKS.cap : b.hub ? HUB.fuel : b.st ? STN.fuel : b.port ? PORT.fuel : b.abase ? 140 : b.air ? 60 : b.type === 'depot' ? 40 : 0, prize = b => b.type === 'town' || b.type === 'well', gate = b => b.y + (b.type === 'hq' || b.type === 'refinery' ? 16 : b.type === 'well' ? 24 : BLD[b.type] ? b.h * 8 - 8 : b.st ? (b.h === 3 ? 16 : -8) : 0); // trucks use the far track, clear of the train
 // Train depots and logistics hubs are depots with two tracks running through them. A train carries resources, fuel and vehicles all at once.
-const RAIL = { car: 37, cars: 5, res: 120, fuel: 60, flat: 2, seats: 3, rate: 30 }, STN = { cap: 240, fuel: 80, hp: 420, build: 15 }, HUB = { cap: 600, fuel: 200, hp: 1600, build: 45, range: 250, feed: 190 };
-const hasRail = b => !!(b.st || b.hub), hasLine = b => !!(b.st || b.hub || b.port), slots = b => b.abase ? 8 : 4, wide = b => b.type === 'heavy' || b.type === 'site' || b.type === 'sam' || !!(b.st || b.hub || b.port || b.abase || b.city || b.type === 'silo'), railRow = b => b.ty + (b.hub ? 7 : 2), reachR = b => b.type === 'hq' ? HQ_R : b.hub ? HUB.feed : DEPOT_R;
+const RAIL = { car: 37, cars: 4, res: 120, fuel: 60, flat: 1, seats: 3, rate: 30 }, STN = { cap: 240, fuel: 80, hp: 420, build: 15 }, HUB = { cap: 600, fuel: 200, hp: 1600, build: 45, range: 250, feed: 190 };
+const hasRail = b => !!(b.st || b.hub), hasLine = b => !!(b.st || b.hub || b.port), slots = b => b.abase ? 8 : 4, wide = b => b.type === 'heavy' || b.type === 'site' || b.type === 'sam' || !!(b.st || b.hub || b.port || b.abase || b.city || b.type === 'silo'), railRow = b => b.ty + (b.hub ? 7 : b.h - 2), reachR = b => b.type === 'hq' ? HQ_R : b.hub ? HUB.feed : DEPOT_R;
 // Four more buildings. Factories and barracks work on the same list of orders as headquarters; the two gun sites fire from their own stock.
 const BLD = { factory: { name: 'Factory', hp: 420, cap: 0, build: 16 }, barracks: { name: 'Barracks', hp: 320, cap: 0, build: 13 }, aa: { name: 'Anti-air guns', hp: 220, cap: 60, build: 9 }, heavy: { name: 'Heavy gun', hp: 380, cap: 80, build: 18 }, site: { name: 'Missile battery', hp: 260, cap: 100, build: 16 }, sam: { name: 'SAM site', hp: 260, cap: 90, build: 14 }, silo: { name: 'Missile silo', hp: 620, cap: 120, build: 34 }, nest: { name: 'Emplacement', hp: 170, cap: 20, build: 2 } };
 // A battery holds twenty small missiles, 5 resources each, and fires them all in one barrage. A silo keeps two large ones. An emplacement is a gun behind sandbags that squads carry about.
@@ -284,7 +284,7 @@ function breakWay(S, i, by) { const foe = wayTeam(S, i); if (pals(S, foe, by)) r
 function setRoad(S, i, v) { if (v === PLANNED || v === BROKEN) S._.todo.add(i); S.road[i] = v; S.rprog[i] = 0; S._.dirty.push(i); S.tl = 0; }
 
 // ---------- buildings ----------
-const SIZE = { hq: [4, 3], depot: [2, 2], town: [5, 5], air: [12, 4], refinery: [4, 3], well: [4, 4], factory: [5, 3], barracks: [4, 3], aa: [2, 2], heavy: [5, 5], station: [12, 4], hub: [15, 9], harbour: [5, 4], airbase: [14, 7], site: [5, 4], silo: [5, 4], sam: [4, 4], nest: [2, 2] };
+const SIZE = { hq: [4, 3], depot: [2, 2], town: [5, 5], air: [12, 4], refinery: [4, 3], well: [4, 4], factory: [5, 3], barracks: [4, 3], aa: [2, 2], heavy: [5, 5], station: [10, 3], hub: [15, 9], harbour: [5, 4], airbase: [14, 7], site: [5, 4], silo: [5, 4], sam: [4, 4], nest: [2, 2] };
 const alive = (S, t) => !!S.teams[t] && !S.teams[t].out;
 function canPlace(S, team, type, tx, ty) {
   const w = SIZE[type][0], h = SIZE[type][1], z = type === 'hq' ? '' : locked(S, team, type); if (z) return z;
