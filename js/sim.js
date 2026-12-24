@@ -295,6 +295,9 @@ function canPlace(S, team, type, tx, ty) {
   } else { const d = dist(X, Y, b.x, b.y) / T; const tw = (b.type === 'town') + (type === 'town'); if ((b.team === team || b.team === NOBODY) && d < (type === 'aa' || b.type === 'aa' ? 3.5 : ((BLD[type] || BLD[b.type]) && type !== 'air' && !b.air) ? 5.5 : type === 'air' || b.air ? 10 : [8, 6, 10][tw])) return 'Too close to ' + (b.type === 'hq' ? 'your headquarters' : label(b)); if (b.team !== team && b.team !== NOBODY && d < 9 && (team || b.seen)) return 'Too close to the enemy'; }
   return '';
 }
+function needHands(S, team, b) { // says so when nobody there can build it
+  if (!S.free && b.type !== 'nest' && !S.u.some(u => u.team === team && u.type === 'engineers' && isleAt(u.x, u.y) === isleAt(b.x, b.y))) say(S, team, S.b.some(q => q.team === team && post(S, q) && isleAt(q.x, q.y) === isleAt(b.x, b.y)) ? 'No engineers there: raise some at your forward base' : 'No engineers on that land: ship some over', b.x, b.y, 'bad');
+}
 function place(S, team, type, tx, ty) {
   if (canPlace(S, team, type, tx, ty)) return null;
   if (type !== 'hq') { const h = hq(S, team); if (!h || h.stock < COST[type]) return null; h.stock -= COST[type]; }
@@ -310,7 +313,7 @@ function place(S, team, type, tx, ty) {
   if (type === 'town') Object.assign(b, { cp: 0, cby: 0, food: 0, paid: false, work: false });
   S.b.push(b); mapB(S); const rocks = tilesOf(b).filter(i => S._.terr[i] === ROCK); if (rocks.length) { for (const i of rocks) { S._.terr[i] = GRASS; S.clr.push(i); } reachAll(S._); }
   for (const i of tilesOf(b)) S.tr[i] = S.trs[i] = 0; S.tv = 0; S.tl = 0; if (q) { const i = tilesOf(b); for (const k of i) S.road[k] = 0; spawn(S, team, 'engineers'); spawn(S, team, 'engineers'); spawn(S, team, 'convoy'); spawn(S, team, 'rifles'); spawn(S, team, 'rifles'); }
-  else if (!S.free && type !== 'nest' && !S.u.some(u => u.team === team && u.type === 'engineers' && isleAt(u.x, u.y) === isleAt(b.x, b.y))) say(S, team, S.b.some(q => q.team === team && post(S, q) && isleAt(q.x, q.y) === isleAt(b.x, b.y)) ? 'No engineers there: raise some at your forward base' : 'No engineers on that land: ship some over', b.x, b.y, 'bad');
+  else needHands(S, team, b);
   return b;
 }
 // Where a harbour here would have its jetty: straight out from one of its sides to water deep enough for ships.
@@ -697,6 +700,20 @@ function noRemove(S, team, b) { return !b || b.team !== team ? 'That is not your
 function takeDown(S, team, b) {
   const e = noRemove(S, team, b); if (e) return e; const h = hq(S, team); if (h) h.stock += worth(S, b); S.b = S.b.filter(q => q !== b); mapB(S); for (const q of b.q || []) letOut(S, q.u, b.x, b.y + b.h * 8, 1);
   S.pl = S.pl.filter(p => p.base !== b.id || p.alt > .3); redraw(S, b); S.tl = 0; S.tv = 0; ev(S, 'dig', { x: b.x, y: b.y, team }); return '';
+}
+// Moving a building: it is packed up with everything in it, and engineers put it up again at the new place. It costs nothing but the time.
+function noMove(S, team, b) {
+  const e = noRemove(S, team, b); if (e) return e.replace('cannot be removed', 'cannot be moved'); if (b.type === 'town') return 'People live here: towns and cities stay'; if (b.up) return 'Not while it is being upgraded';
+  return b.air && S.pl.some(p => p.base === b.id && p.st !== 'park') ? 'Wait until its planes are back' : '';
+}
+function canMove(S, team, b, tx, ty) {
+  const e = noMove(S, team, b); if (e) return e; if (tx === b.tx && ty === b.ty) return 'It is already here'; const all = S.b, m = S._.bmap, l = tilesOf(b); S.b = all.filter(q => q !== b); for (const i of l) m[i] = 0;
+  try { return canPlace(S, team, priceKey(b), tx, ty); } finally { S.b = all; for (const i of l) m[i] = b.id; }
+}
+function moveTo(S, team, b, tx, ty) {
+  const e = canMove(S, team, b, tx, ty); if (e) return e; const x0 = b.x, y0 = b.y; redraw(S, b); ev(S, 'dig', { x: x0, y: y0, team }); Object.assign(b, { tx, ty, x: (tx + b.w / 2) * T, y: (ty + b.h / 2) * T, built: false, prog: 0, linked: false, salvo: 0, goal: 0, spot: null, once: 0, now: 0, rally: null });
+  if (b.port) { const z = dockOf(S, tx, ty); b.dock = z.i; b.pier = z.pier; } for (const p of S.pl) if (p.base === b.id) { p.x += b.x - x0; p.y += b.y - y0; }
+  mapB(S); const rocks = tilesOf(b).filter(i => S._.terr[i] === ROCK); for (const i of rocks) { S._.terr[i] = GRASS; S.clr.push(i); } if (rocks.length) reachAll(S._); for (const i of tilesOf(b)) S.tr[i] = S.trs[i] = 0; redraw(S, b); S.tl = 0; S.tv = 0; needHands(S, team, b); return '';
 }
 function planClear(S, team, ax, ay, bx, by) { // roads, track, trenches, walls and mines of one side in a box
   const l = [], x0 = Math.max(0, Math.min(ax, bx)), x1 = Math.min(W - 1, Math.max(ax, bx)), y0 = Math.max(0, Math.min(ay, by)), y1 = Math.min(H - 1, Math.max(ay, by)); let back = 0, held = 0; const busy = new Set();
@@ -1475,6 +1492,6 @@ function settle(S, t) {
 }
 function enemyHQ(S) { let last = null; for (let t = 1; t < TEAMS; t++) last = settle(S, t); return last; }
 
-root.SL = { fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
+root.SL = { noMove, canMove, moveTo, priceKey, fireOnce, SAM, NAVY, joinKey, enlist, disband, SENTRY, setSentry, holdUse, raise, put, erase, POST, HERE, post, worth, noRemove, takeDown, planClear, clearBox, MINE, SEAM, planMines, layMines, WALL, wallAt, gateAt, planWall, drawTo, planTrail, buildWall, clearWall, hurt, SHIP, FLEET, SNAME, HOLD, PORT, isShip, warship, hasLine, lines, slots, dockOf, moor, inPort, harbours, berth, seaNear, launch, SITE, SILO, NEST, ARM, aims_, reachOfArm: ARM, upOf, pitch, packUp, nestSpot, growSpot, TECH, NEEDS, locked, learn, learnAll, chain, studyRate, folkRate, STUDY, kindOf, wide, roomIn, shoreNear, RAIL, STN, HUB, HUBGUN, hasRail, railRow, reachR, railAt, railNext, planRail, buildRail, stations, carPos, ride, rideFrom, wayAt, wayTeam, freeTrack, BLD, MAKES, makes, WORKS, AA, BIG, CITY, stores, feeds, aimHeavy, reachOf, canGrow, growCity, ARMIES, soldier, armyOf, middle, musterAs, muster, WELL, REF, fuelCap, prize, gate, takes, nearFuel, PLANE, AIR_R, DROP, HIGH, rates, buyPlane, parked, fly, flying, spotted, ownPlanes, ready, slotAt, strip, freeSlot, hangar, deliver, coverAt, canArmour, armour, LOW, truce, TEAMS, SETUP, START, POP, TNAME, LAND, geo, isleAt, mapOf, settle, bAt, planned, NAMES: WD.NAMES, SNOW, MOUNT, SEA, alive, FORT, GUN, DUG, eats, isBase, canUpgrade, upgrade, planTrench, buildTrench, TOWN, NOBODY, SIZE, street, label, claim, W, H, T, N, GRASS, FOREST, WATER, FORD, ROCK, PLANNED, BUILT, BROKEN, COST, TRAIN, MAXHP, MEN, RANGE, CAP, DEPOT_R, HQ_R, CHARGE, INCOME, N8, hash, noise, newGame, save, load, step, place, canPlace, planRoad, buildRoad, train, untrain, order, orderGroup, fallBack, canSee, byId, hq, men, effect, truckPos, tileAt, cx, cy, dist, clamp, enemyHQ, tilesOf, fed, setRoad, spawn };
 if (typeof module !== 'undefined') module.exports = root.SL;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
