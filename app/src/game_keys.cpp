@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <map>
 using std::string;
-static const int CAN[] = {'1', '2', '3', '4', 'y', 'z', 'x', 'c', K_ENTER, K_BACK, 'q', 'r', 't', 'i', 'o', 'v', 'p', '[', 'b', K_TAB, '5', '6', '7', '8', '9', 'n', 'e', 'g', 'f', 'u', 'w', 'a', 's', 'd', '-', '=', '/', 'h', 'l', K_SPACE, ',', '.', '`', '0', 'm', 'j', 'k'};
+static const int CAN[] = {'1', '2', '3', '4', 'y', 'z', 'x', 'c', K_ENTER, K_BACK, 'q', 'r', 't', 'i', 'o', 'v', 'p', '[', 'b', K_TAB, '5', '6', '7', '8', '9', 'n', 'e', 'g', 'f', 'u', 'w', 'a', 's', 'd', '-', '=', '/', 'h', 'l', K_SPACE, ',', '.', '`', '0', 'm', 'j', 'k', ']'};
 static std::map<int, int> now_; // only what was changed: key at the start -> key now
 static const int F1 = 0xF704;
 int keyNow(int k) { auto i = now_.find(k); return i == now_.end() ? k : i->second; }

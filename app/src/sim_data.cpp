@@ -84,7 +84,8 @@ const BInfo BUILD[BTYPES] = {
   {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_LOGI, 0},
   {"Supply cache", "Dropped by cargo planes. Troops and vehicles come to it for supplies, and builders nearby use it.", 2, 2, {}, 140, 1, {400, 200}, T_NONE, 0},
   {"Loading depot", "Every town and city has one. It keeps what the town makes, and convoys load here.", 5, 2, {}, 700, 18, {800, 200, 120, 120, 120}, T_NONE, 0},
-  {"Parking lot", "Convoys and other vehicles fill up here. Fuel trucks keep it stocked.", 6, 5, {60}, 500, 14, {0, 300}, T_NONE, 0}};
+  {"Parking lot", "Convoys and other vehicles fill up here. Fuel trucks keep it stocked.", 6, 5, {60}, 500, 14, {0, 300}, T_NONE, 0},
+  {"Upright train depot", "A train depot for track that runs up and down.", 4, 6, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},

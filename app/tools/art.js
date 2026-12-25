@@ -26,7 +26,7 @@ module.exports = { Canvas, load() { new Function('globalThis', 'window', fs.read
 if (require.main === module || !require('worker_threads').isMainThread) (async () => {
   const ART = module.exports.load(), zlib = require('zlib'), A = ART.makeAll(), D = path.join(R, 'app/data'), TEAMS = 10; let list = null;
   const collect = () => { const out = [], walk = (o, n) => { if (!o || typeof o !== 'object') return; const c = o.isCanvas ? o : o.c && o.c.isCanvas ? o.c : null; if (c) { out.push([n, c, o.ox || 0, o.oy || 0]); return; } const L = typeof o.length === 'number' ? Array.from({ length: o.length === TEAMS && !/^(peaks|trees|rocks|fog|wood|plant|range)/.test(n) ? 1 : o.length }, (_, i) => i) : Object.getOwnPropertyNames(o); for (const k of L) walk(o[k], n ? n + '.' + k : String(k)); };
-    walk(A, ''); for (const k of ['hub', 'station']) walk(A.big(k, 0), k + '.0'); return out; };
+    walk(A, ''); for (const k of ['hub', 'station', 'stationv']) walk(A.big(k, 0), k + '.0'); return out; };
   // A store that is shared between nations would stand at '.0' of the first level: the name drops it.
   const W = require('worker_threads'), pack = t => { ART.setTeams([t]); const L = collect(), n = L.reduce((q, z) => q + z[1].width * z[1].height * 4, 0), u = new Uint8Array(n); let o = 0; for (const z of L) { u.set(z[1].px(), o); o += z[1].width * z[1].height * 4; } return [L, u]; };
   if (!W.isMainThread) { for (const t of W.workerData) { const u = pack(t)[1]; W.parentPort.postMessage([t, u], [u.buffer]); } return; }

@@ -25,12 +25,12 @@ inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
 inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
-enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, YARD, PARKING, BTYPES };
+enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, YARD, PARKING, STATIONV, BTYPES }; // STATIONV: the train depot turned upright, its track running up and down
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
 extern const BInfo BUILD[BTYPES];
 bool mainStreet(int dx, int dy); // whether a tile, counted from the corner of the hall, is kept open for a main street
-inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE || t == MASSDEPOT; } // stores goods and feeds troops near it
-inline bool hasRail(int t) { return t == STATION || t == HUB; } inline bool hasQuay(int t) { return t == HARBOUR || t == PORT; } inline bool hasStrip(int t) { return t == STRIP || t == AIRFIELD || t == AIRBASE || t == HUB; }
+inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == STATIONV || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE || t == MASSDEPOT; } // stores goods and feeds troops near it
+inline bool hasRail(int t) { return t == STATION || t == STATIONV || t == HUB; } inline bool hasQuay(int t) { return t == HARBOUR || t == PORT; } inline bool hasStrip(int t) { return t == STRIP || t == AIRFIELD || t == AIRBASE || t == HUB; }
 inline bool aims(int t) { return t == BIGGUNS || t == COASTGUN || t == MISSILES || t == SILO || t == DRONEHUB; }
 // ---- research ----
 enum Tech : u8 { T_NONE, T_RAIL, T_LOGI, T_BARRACKS, T_CITY, T_WORKS, T_ARTY, T_ARMOUR, T_TANK, T_MINES, T_AA, T_HEAVY, T_ROCKETS, T_SILO, T_SAM, T_AIR, T_BOMBER, T_AIRBASE, T_HELI, T_DRONE, T_SEA, T_PORT, T_DESTROYER, T_SUB, T_BATTLE, T_FLATTOP, T_REFINED, T_EXPLO, T_SMART, T_ERA2, T_ERA3, T_ERA4, TECHS };
@@ -111,6 +111,10 @@ struct Sim {
   // ---- nations
   void war(int a, int b, const std::string& why); void ally(int a, int b); void think(int team); void research(float dt); std::string learn(int team, int tech); void grudge(int victim, int by, float d, bool secret); std::string offer(int a, int b); std::string jointStrike(int a, int b, int target); void warden(float dt); std::string locked(int team, int tech) const; float strength(int team, float x, float y, float r) const;
 };
+// The track of a train depot: its first row, or its first column when it stands upright; and the tiles at both ends where track joins it.
+inline int railLine(const Bld& q) { return q.type == STATIONV ? q.tx + 2 : q.ty + (q.type == HUB ? 7 : 1); }
+inline Pt onRails(const Bld& q, float along) { const float m = railLine(q) * 16 + 8.f; return q.type == STATIONV ? Pt{m, q.y + along} : Pt{q.x + along, m}; } // along: how far from its middle, right or down
+template <class F> void railEnds(const Bld& q, F f) { const int r = railLine(q); for (int e : {0, 1}) for (int d : {0, 1, -1}) if (q.type == STATIONV) f(r + d, e ? q.ty + q.h : q.ty - 1); else f(e ? q.tx + q.w : q.tx - 1, r + d); }
 template <class F> void Sim::near(float x, float y, float r, F f) { const int C = 128, nx = world.W * T / C + 1, ny = world.H * T / C + 1; int a0 = std::max(0, int((x - r) / C)), a1 = std::min(nx - 1, int((x + r) / C)), b0 = std::max(0, int((y - r) / C)), b1 = std::min(ny - 1, int((y + r) / C)); for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) for (int i : cell[b * nx + a]) { Unit& q = u[i]; if (q.gone || q.in) continue; float dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy; if (d <= r * r) f(q, std::sqrt(d)); } }
 inline float dist(float a, float b, float c, float d) { return std::sqrt((a - c) * (a - c) + (b - d) * (b - d)); }
 extern Sim sim;
