@@ -84,7 +84,7 @@ struct Sim {
   bool foes(int a, int b) const { return a && b && a != b && teams[a].to[b].war; } bool pals(int a, int b) const { return a == b || (a && b && teams[a].to[b].ally); } bool can(int team, int tech) const { return !tech || teams[team].tech[tech]; } bool quiet() const { return t < setup; }
   void say(int team, const std::string& text, float x = 0, float y = 0, const char* kind = "info"); void ev(const char* kind, float x, float y, float a = 0, int team = 0, int n = 0); template <class F> void near(float x, float y, float r, F f); std::unordered_map<std::string, float> said; void alarm(int team, const std::string& key, const std::string& text, float x, float y, float gap);
   // ---- ways
-  float ground(int i, Move m, int team) const; bool route(Unit& q, float x, float y); bool walk(Unit& q, float dt, float k = 1); bool refine(Unit& q); int openNear(int i, Move m, int team) const; void changed(int tile); bool lineClear(float x, float y, float X, float Y, Move m, int team) const;
+  float ground(int i, Move m, int team) const; bool route(Unit& q, float x, float y); bool walk(Unit& q, float dt, float k = 1); Pt berthAt(const Bld& h, int id) const; bool refine(Unit& q); int openNear(int i, Move m, int team) const; void changed(int tile); bool lineClear(float x, float y, float X, float Y, Move m, int team) const;
   struct Plan { std::vector<int> path, tiles; float cost = 0; std::string no; }; Plan planWay(int team, int kind, int a, int b); std::string buildWay(int team, int kind, const Plan& p); int erase(int team, int x0, int y0, int x1, int y1); // kind: 0 road, 1 rail, 2 trench
   void breakWay(int tile, int by); void links();
   // ---- buildings
