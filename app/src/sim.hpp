@@ -28,6 +28,7 @@ inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY 
 enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, BTYPES };
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
 extern const BInfo BUILD[BTYPES];
+bool mainStreet(int dx, int dy); // whether a tile, counted from the corner of the hall, is kept open for a main street
 inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE || t == MASSDEPOT; } // stores goods and feeds troops near it
 inline bool hasRail(int t) { return t == STATION || t == HUB; } inline bool hasQuay(int t) { return t == HARBOUR || t == PORT; } inline bool hasStrip(int t) { return t == STRIP || t == AIRFIELD || t == AIRBASE || t == HUB; }
 inline bool aims(int t) { return t == BIGGUNS || t == COASTGUN || t == MISSILES || t == SILO || t == DRONEHUB; }
@@ -46,9 +47,11 @@ struct Unit {
 struct Bld {
   int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
   Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; };
+constexpr u8 RUIN = 9; inline bool ruin(const Bld& q) { return q.type == HOUSE && !q.built && q.lies == RUIN; } // a house of a city that was knocked down: builders put it up again once the fire is out
 // A mass depot keeps some of its resources back: recipe is its slider, 0 (all export) to 10 (all import). What is above that may be spent or sent on.
 inline float keeps(const Bld& q, int m) { return q.type == MASSDEPOT && m == BASIC ? q.cap[BASIC] * q.recipe / 10 : 0; } inline float spare(const Bld& q, int m) { return std::max(0.f, q.has[m] - keeps(q, m)); }
-struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 0, food = 0; bool hungry = false; float since = 0; char name[16] = {}; }; // level: 0 loose houses, 2 city. food and hungry are no longer used, only kept so older saves open
+struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 0, food = 0; bool hungry = false; float since = 0; char name[16] = {}; }; // level: 0 loose houses, 1 town, 2 city; hungry: a city whose nation has run out of rations. food is not used, only kept so older saves open
+constexpr int TOWNSIZE = 3, CITYSIZE = 10; struct Yield { float basic, pop, food; }; Yield yieldOf(const Town& z, float r, float p, bool planned); // what a town makes in a second; r, p: what its markets and the rest add
 enum Role : u8 { R_HOME, R_MARKET, R_WORKS, R_CLINIC, R_FLATS, R_CHURCH, R_OFFICE, R_PARK, ROLES }; // what a house in a city has become, kept in its recipe
 struct RInfo { const char *name, *many, *gives; float basic, pop; }; extern const RInfo ROLE[ROLES];
 struct Item { u8 type; int at; float left; bool paid; }; // something being trained or made
@@ -58,7 +61,7 @@ struct Band { u8 level = 0; short men = 0; int boss = 0; float x = 0, y = 0; }; 
 extern const char* RANK[6]; extern const float RANK_AT[6]; extern const char* RANK_GIVES[6];
 struct Truce { float mood = 0; bool war = false, ally = false, ask = false; float raids = 0, since = 0; };
 struct Team {
-  bool out = false, ai = false; u8 side = 0; float pop = 40, food = 60, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
+  bool out = false, ai = false; u8 side = 0; float pop = 40, food = 200, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
   int foe = 0; float next = 0, act = 0; int mode = 0; Pt rally; bool rallied = false; int lost = 0, killed = 0; float moved = 0; int homeTown = 0; float calm = 0; Pt start; int stage = 0; int hits = 0; float probe = 0; };
 struct Event { std::string kind, text; float x = 0, y = 0, a = 0; int team = 0, n = 0; };
 struct Rules { int level = 1; bool creative = false, world = false; u16 humans = 0; int you = 1; u32 seed = 1; }; static_assert(sizeof(Rules) == 16); // humans: one bit for each nation led by a player; it sits where older saves have a gap

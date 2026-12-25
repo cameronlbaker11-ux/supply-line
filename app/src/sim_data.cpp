@@ -54,7 +54,7 @@ const UInfo UNIT[UTYPES] = {
 // name, text, w, h, {cost}, hp, seconds to build, stores {basic, fuel, refined, explosive, smart}, tech, slots
 const RInfo ROLE[ROLES] = {{"Homes", "homes", "People and resources", 0, 0}, {"Market", "markets", "More resources", .15f, 0}, {"Workshops", "workshops", "More resources", .1f, 0}, {"Clinic", "clinics", "More people", 0, .04f}, {"Flats", "blocks of flats", "More people", 0, .03f}, {"Church", "churches", "A few more people", 0, .015f}, {"Offices", "offices", "A lot more resources", .2f, 0}, {"Park", "parks", "A few more people", 0, .015f}};
 const BInfo BUILD[BTYPES] = {
-  {"House", "People live here. Three or more close together become a city, and a bigger city gets markets, flats and more.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
+  {"House", "Three close together make a town, which grows a little more rations than it eats. Ten make a city: more resources, but it eats more than it grows.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
   {"Depot", "Stores goods and supplies troops around it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
   {"Forward base", "A depot with guns of its own.", 2, 2, {90}, 1300, 22, {700, 200, 200, 200, 160}, T_WORKS, 0},
   {"Barracks", "Trains troops wherever you put it.", 4, 3, {80}, 700, 20, {240, 0, 60, 80, 40}, T_BARRACKS, 0},
@@ -63,7 +63,7 @@ const BInfo BUILD[BTYPES] = {
   {"Oil well", "Must stand on an oil field.", 4, 4, {60}, 420, 18, {}, T_NONE, 0},
   {"Mine", "Must stand on a field of ore, nitre or rare earth.", 8, 6, {120}, 700, 32, {}, T_REFINED, 0},
   {"Fuel silo", "Stores a great deal of fuel. Blows up badly.", 3, 3, {90, 0, 20}, 380, 20, {0, 2000}, T_LOGI, 0},
-  {"Train depot", "Where trains load and unload.", 10, 3, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0},
+  {"Train depot", "Where trains load and unload.", 6, 3, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0},
   {"Logistics hub", "Train depot, airfield, great store and defences in one.", 15, 9, {420, 0, 80}, 2800, 60, {3000, 1000, 1000, 1000, 800}, T_LOGI, 4},
   {"Airstrip", "One plane, and somewhere for cargo planes to land.", 9, 2, {60}, 500, 14, {240, 120, 80, 120, 60}, T_AIR, 1},
   {"Airfield", "Four planes.", 12, 4, {130}, 900, 24, {300, 260, 120, 240, 80}, T_AIR, 4},

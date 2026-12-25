@@ -1,0 +1,14 @@
+// How a city is laid out on the map: main streets, a circle, side streets, lawns, stalls, trees, and people walking about.
+// All of it is only for the eye, apart from mainStreet(), which the computer's nations use to leave room for their avenues.
+#pragma once
+#include "sim.hpp"
+#include <functional>
+bool hallOf(const Bld&);
+enum Deco : u8 { D_TREE, D_LAMP, D_BENCH, D_STALL, D_CART, D_FLOWERS, D_STATUE, D_FOUNTAIN, D_FILL, DECOS }; // D_FILL: a building two tiles by two that fills a block; look is which of its era, from low to high
+struct Prop { float x, y; u8 kind, look; int tile; };
+struct Walker { int at, to; float k, side, wait; u8 look; bool left; };
+struct City { u32 sig = 0; int era = 0; std::vector<std::pair<int, u8>> tiles; std::vector<Prop> props; std::vector<int> walk; std::vector<Walker> folk; };
+constexpr u8 LAWN = 5, AVENUE = 16, BLOCK = 128; constexpr int FILLS = 7; constexpr u8 FILLH[4][FILLS] = {{30, 31, 33, 40, 41, 48, 50}, {31, 33, 43, 47, 56, 65, 75}, {31, 43, 50, 63, 74, 83, 96}, {33, 44, 59, 72, 87, 99, 118}}; // how high each stands on the screen; // on top of the kinds of ground in ground.hpp
+void layCity(City& c, const std::vector<const Bld*>& H, int id, int era);
+struct Danger { float x, y, t; }; // where something blew up, and when
+void walkCity(City& c, const std::vector<u8>& tile, float dt, const std::vector<Danger>& D);
