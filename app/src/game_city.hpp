@@ -12,3 +12,5 @@ constexpr u8 LAWN = 5, AVENUE = 16, BLOCK = 128; constexpr int FILLS = 7; conste
 void layCity(City& c, const std::vector<const Bld*>& H, int id, int era);
 struct Danger { float x, y, t; }; // where something blew up, and when
 void walkCity(City& c, const std::vector<u8>& tile, float dt, const std::vector<Danger>& D);
+
+int pierCount(const Bld& b, int* way);
