@@ -51,7 +51,7 @@ constexpr u8 RUIN = 9; inline bool ruin(const Bld& q) { return q.type == HOUSE &
 // A mass depot keeps some of its resources back: recipe is its slider, 0 (all export) to 10 (all import). What is above that may be spent or sent on.
 inline float keeps(const Bld& q, int m) { return q.type == MASSDEPOT && m == BASIC ? q.cap[BASIC] * q.recipe / 10 : 0; } inline float spare(const Bld& q, int m) { return std::max(0.f, q.has[m] - keeps(q, m)); }
 struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 0, food = 0; bool hungry = false; float since = 0; char name[16] = {}; }; // level: 0 loose houses, 1 town, 2 city; hungry: a city whose nation has run out of rations. food is not used, only kept so older saves open
-constexpr int TOWNSIZE = 3, CITYSIZE = 10; struct Yield { float basic, pop, food; }; Yield yieldOf(const Town& z, float r, float p, bool planned); // what a town makes in a second; r, p: what its markets and the rest add
+float madeIn(const struct Town& z); /* resources a minute */ constexpr int TOWNSIZE = 3, CITYSIZE = 10; struct Yield { float basic, pop, food; }; Yield yieldOf(const Town& z, float r, float p, bool planned); // what a town makes in a second; r, p: what its markets and the rest add
 enum Role : u8 { R_HOME, R_MARKET, R_WORKS, R_CLINIC, R_FLATS, R_CHURCH, R_OFFICE, R_PARK, ROLES }; // what a house in a city has become, kept in its recipe
 struct RInfo { const char *name, *many, *gives; float basic, pop; }; extern const RInfo ROLE[ROLES];
 struct Item { u8 type; int at; float left; bool paid; }; // something being trained or made
