@@ -105,16 +105,50 @@ def mine(k): # a yard with a clean edge, a stepped pit cut in stone, and ore in 
     for x in range(5,24,4):
         for y in range(76,83): put(x,y,yardD if y not in (77,81) else wall[1])
     return g,43,54
-def well(name):
-    p=pic(name); g=[r[:] for r in cut(p,0,0,43,97,set())]
-    for y in range(36,len(g)):                                     # without the tank
-        for x in range(37 if y<58 else 42,43): g[y][x]=0
-        if 58<=y<85: g[y][41]=p[y][4]; g[y][40]=p[y][6] if y<59 else g[y][39]
-    return g,18,70
+def well(old): # the derrick: four stout legs with a few braces, a cabin at its foot and a crown in the nation's colour, on a yard with a clean edge. Left behind, it has rusted. The pump is drawn over its right side
+    plain=[i for i in range(1,C) if rgb(i)[3]==255 and all(bytes(cols[(i*N+t)*4:(i*N+t)*4+4])==bytes(cols[(i*N+4)*4:(i*N+4)*4+4]) for t in range(N))]
+    q=lambda s: near(hx(s),plain); ink=q('#1a1c1f'); yard,yardL,yardD,rim=q('#7d6a49'),q('#917d58'),q('#5f5038'),q('#3a3226'); oil,oilL=q('#17181c'),q('#343a48')
+    sl,slL,slD=(q('#7a5238'),q('#96684a'),q('#573826')) if old else (q('#6c767d'),q('#9aa3a7'),q('#454e55'))
+    nn,nL,nk=(q('#8a5636'),q('#a66f48'),q('#5e3a26')) if old else (13,145,9); wl,wlL,wlD=(q('#6b5a48'),q('#7f6c57'),q('#4c4033')) if old else (q('#8c867a'),q('#aaa496'),q('#66625a')); gl=q('#23292e') if old else q('#5d7f8c')
+    w,h=62,100; g=[[0]*w for _ in range(h)]
+    def put(x,y,c):
+        if 0<=x<w and 0<=y<h: g[y][x]=c
+    def box(x0,y0,x1,y1,c):
+        for y in range(y0,y1):
+            for x in range(x0,x1): put(x,y,c)
+    def framed(x0,y0,x1,y1,c): box(x0,y0,x1,y1,ink); box(x0+1,y0+1,x1-1,y1-1,c)
+    def inside(x,y): e=min(x-1,60-x); f=min(y-60,97-y); return e>=0 and f>=0 and e+f>=6
+    for y in range(h):
+        for x in range(w):
+            if inside(x,y): put(x,y,rim if not all(inside(x+a,y+b) for a,b in ((1,0),(-1,0),(0,1),(0,-1))) else yardD if not inside(x,y+3) else yardL if not inside(x,y-2) else yard)
+    for y in range(86,96): # a spill, kept to the yard
+        for x in range(4,26):
+            d=math.hypot((x-14)/10.5,(y-91)/4.4); 
+            if d<1: put(x,y,oilL if 90>y>87 and 9<x<15 else oil)
+    box(3,82,36,85,yardD)
+    def line(xa,ya,xb,yb,wide,cs):
+        n=max(abs(xb-xa),abs(yb-ya)); L=[(round(xa+(xb-xa)*i/n),round(ya+(yb-ya)*i/n)) for i in range(n+1)]
+        if len(cs)>1 and wide:
+            for x,y in L: box(x-2,y,x+3,y+1,ink)
+            for x,y in L: put(x-1,y,cs[0]); put(x,y,cs[1]); put(x+1,y,cs[2])
+        else:
+            for x,y in L: put(x,y,cs[0]); put(x+1,y,cs[0])
+    at=lambda y,s: round(18.5+s*(4.5+(y-18)*(9.5/64)))          # where a leg is at that height
+    rows=[18,38,60,82]
+    for a,b in zip(rows,rows[1:]):                                  # one cross of braces in each stage
+        if a<60: line(at(a,-1),a,at(b,1),b,0,[slD]); line(at(a,1),a,at(b,-1),b,0,[slD])
+    box(18,18,20,64,ink); box(18,18,19,64,slL)
+    line(at(18,-1),18,at(83,-1),83,1,[slL,sl,slD]); line(at(18,1),18,at(83,1),83,1,[slL,sl,slD])
+    for y in (38,60): framed(at(y,-1)-3,y-2,at(y,1)+4,y+3,sl); box(at(y,-1)-2,y-1,at(y,1)+3,y,slL)
+    framed(9,66,29,85,wl); box(10,67,12,84,wlL); box(10,81,28,84,wlD); framed(16,71,23,84,ink); box(17,72,22,73,wlD); framed(11,71,15,77,gl); framed(24,71,28,77,gl)   # the cabin
+    framed(7,60,31,69,nn); box(8,61,30,62,nL); box(8,66,30,68,nk)
+    framed(10,8,28,19,nn); box(11,9,27,10,nL); box(11,15,27,18,nk); framed(13,3,25,9,sl); box(14,4,24,5,slL)                          # the crown
+    if not old: box(18,0,20,4,ink)
+    return g,19,72
 DIRT=['#4d3f29', '#5c4b31', '#6b583a', '#7a6644', '#89744f', '#97825b']
 ORE=[['#a4613c','#c07b4c','#7a4429'],['#d9d3bd','#f0ecdc','#aaa38a'],['#4f8f8a','#7cc7ba','#35645f']]
 add=bytearray(); y0=H; out=[]
-for name,(g,ox,oy) in [('dig.%d'%k,mine(k)) for k in range(3)]+[('bore',well('rig')),('boreOld',well('rigOld'))]:
+for name,(g,ox,oy) in [('dig.%d'%k,mine(k)) for k in range(3)]+[('bore',well(False)),('boreOld',well(True))]:
     h=len(g)+2; part=bytearray(h*W*2)
     for y,row in enumerate(g):
         for x,c in enumerate(row):
