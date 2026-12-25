@@ -34,9 +34,19 @@ Streets layStreets(const std::vector<const Bld*>& H) {
   for (int k = 0; k < 4 && s.gates.empty(); k++) if (k % 2) street(hall->tx + (k > 1 ? -1 : 3), hall->ty + 1, 0, 1, false); else street(hall->tx + 1, hall->ty + (k > 1 ? -1 : 3), 1, 0, false); // a small town has one lane past its hall
   s.x0 = x0; s.y0 = y0; s.x1 = x1; s.y1 = y1; s.w = w; s.h = h; s.near = std::move(near); s.wall = std::move(wall); s.ave = std::move(ave); return s;
 }
+void laneTo(Streets& S, int town) { // a lane from the doors of the loading depot to the nearest main street
+  S.way = S.ave; const int x0 = S.x0, y0 = S.y0, w = S.w, h = S.h; if (!w) return; auto at = [&](int x, int y) { return (y - y0) * w + x - x0; }; auto open = [&](int x, int y) { return x >= x0 && y >= y0 && x < S.x1 && y < S.y1 && !S.wall[at(x, y)]; };
+  for (auto& q : sim.b) if (!q.gone && q.type == YARD && q.town == town) {
+    std::vector<int> P(w * h, -2), Q; const int y = q.ty + q.h + APRON; for (int x : {q.tx + 2, q.tx + 3, q.tx + 1}) if (open(x, y) && Q.empty()) { Q.push_back(at(x, y)); P[at(x, y)] = -1; } int got = -1; for (size_t k = 0; k < Q.size() && got < 0; k++) { const int i = Q[k], X = x0 + i % w, Y = y0 + i / w; if (S.ave[i]) { got = i; break; } for (int d = 0; d < 8; d++) { static const int D[8][2] = {{0, 1}, {1, 0}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}; const int e = X + D[d][0], f = Y + D[d][1]; if (!open(e, f) || S.inside(e, f) || (d > 3 && (!open(e, Y) || !open(X, f))) || P[at(e, f)] != -2) continue; P[at(e, f)] = i; Q.push_back(at(e, f)); } }
+    if (got >= 0) for (int i = got; i >= 0; i = P[i]) S.way[i] = 1; }
+}
+void Sim::pave() { // the streets of every town, for whoever drives or walks through
+  street.assign(world.N, 0); for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); for (int y = S.y0; y < S.y1; y++) for (int x = S.x0; x < S.x1; x++) if (S.way[(y - S.y0) * S.w + x - S.x0]) street[y * world.W + x] = 1; }
+  for (auto& q : b) if (!q.gone && q.built && q.type == YARD) for (int y = q.h; y < q.h + APRON; y++) for (int x = 0; x < q.w; x++) if (world.in(q.tx + x, q.ty + y)) street[(q.ty + y) * world.W + q.tx + x] = 1;
+}
 const Streets& Sim::streetsOf(int id) { // worked out again only when something about the town has changed
   static std::unordered_map<int, std::pair<u32, Streets>> kept; static const Streets none; std::vector<const Bld*> H; int x0 = 1 << 20, y0 = x0, x1 = 0, y1 = 0; u32 sig = 7; for (auto& q : b) if (!q.gone && q.type == HOUSE && q.town == id && q.team && (q.built || ruin(q))) { H.push_back(&q); x0 = min(x0, int(q.tx)); y0 = min(y0, int(q.ty)); x1 = max(x1, q.tx + 3); y1 = max(y1, q.ty + 3); sig = sig * 31 + q.id + hallOf(q) * 7; } if (H.empty()) return none;
-  for (int y = max(1, y0 - 7); y < min(world.H - 1, y1 + 7); y++) for (int x = max(1, x0 - 7); x < min(world.W - 1, x1 + 7); x++) sig = sig * 31 + at[y * world.W + x]; if (kept.size() > 600) kept.clear(); auto& k = kept[id]; if (k.first != sig || k.second.near.empty()) k = {sig, layStreets(H)}; return k.second;
+  for (int y = max(1, y0 - 7); y < min(world.H - 1, y1 + 7); y++) for (int x = max(1, x0 - 7); x < min(world.W - 1, x1 + 7); x++) sig = sig * 31 + at[y * world.W + x]; if (kept.size() > 600) kept.clear(); auto& k = kept[id]; if (k.first != sig || k.second.near.empty()) { k = {sig, layStreets(H)}; laneTo(k.second, id); } return k.second;
 }
 int Sim::townAt(int team, int i) { // the town whose ground this tile is, 0 for none
   const int X = i % world.W, Y = i / world.W; for (auto& z : towns) if (z.level && pals(z.team, team) && dist(z.x / 16, z.y / 16, X, Y) < 160 && streetsOf(z.id).city(X, Y)) return z.id;

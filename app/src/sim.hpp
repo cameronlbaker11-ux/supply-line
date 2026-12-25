@@ -25,7 +25,7 @@ inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
 inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
-enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, YARD, BTYPES };
+enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, YARD, PARKING, BTYPES };
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
 extern const BInfo BUILD[BTYPES];
 bool mainStreet(int dx, int dy); // whether a tile, counted from the corner of the hall, is kept open for a main street
@@ -47,11 +47,12 @@ struct Unit {
 struct Bld {
   int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
   Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; };
+constexpr int BAYS = 5, LANE[2] = {-19, 13}; // a parking lot: places for single vehicles, and the two lanes a convoy drives through
 constexpr int APRON = 2; // tiles kept clear before a loading depot, for the trucks
-struct Streets { int x0 = 0, y0 = 0, x1 = 0, y1 = 0, w = 0, h = 0, cx = 0, cy = 0, R = 0; std::vector<u8> near, wall, ave; std::vector<int> gates; // gates: the tiles where a main street leaves the town
+struct Streets { int x0 = 0, y0 = 0, x1 = 0, y1 = 0, w = 0, h = 0, cx = 0, cy = 0, R = 0; std::vector<u8> near, wall, ave, way; /* way: the main streets, and the lane to the loading depot */ std::vector<int> gates; // gates: the tiles where a main street leaves the town
   bool city(int x, int y) const { for (int f = -1; f < 2; f++) for (int e = -1; e < 2; e++) { const int X = x + e, Y = y + f; if (X >= x0 && Y >= y0 && X < x1 && Y < y1) { const int k = (Y - y0) * w + X - x0; if (ave[k] || (!e && !f && near[k])) return true; } } return false; } // houses, pavement and streets
   bool ring(int x, int y) const { const int a = abs(x - cx), b = abs(y - cy); return R && std::max(a, b) <= R && (a + b == (R == 3 ? 4 : 3) ? (a == R - 1 || b == R - 1) && a && b : (a == R && b < R - 1) || (b == R && a < R - 1)); } bool inside(int x, int y) const { return R && abs(x - cx) <= R && abs(y - cy) <= R && !ring(x, y) && abs(x - cx) + abs(y - cy) < R + 1 + (R == 3); } };
-Streets layStreets(const std::vector<const Bld*>& H);
+Streets layStreets(const std::vector<const Bld*>& H); void laneTo(Streets& S, int town);
 constexpr u8 RUIN = 9; inline bool ruin(const Bld& q) { return q.type == HOUSE && !q.built && q.lies == RUIN; } // a house of a city that was knocked down: builders put it up again once the fire is out
 // A mass depot keeps some of its resources back: recipe is its slider, 0 (all export) to 10 (all import). What is above that may be spent or sent on.
 inline float keeps(const Bld& q, int m) { return q.type == MASSDEPOT && m == BASIC ? q.cap[BASIC] * q.recipe / 10 : 0; } inline float spare(const Bld& q, int m) { return std::max(0.f, q.has[m] - keeps(q, m)); }
@@ -99,7 +100,7 @@ struct Sim {
   // ---- ways
   float ground(int i, Move m, int team) const; bool route(Unit& q, float x, float y); bool walk(Unit& q, float dt, float k = 1); Pt berthAt(const Bld& h, int id) const; bool refine(Unit& q); int openNear(int i, Move m, int team) const; void changed(int tile); bool lineClear(float x, float y, float X, float Y, Move m, int team) const;
   struct Plan { std::vector<int> path, tiles; float cost = 0; std::string no; }; Plan planWay(int team, int kind, int a, int b); std::string buildWay(int team, int kind, const Plan& p); int erase(int team, int x0, int y0, int x1, int y1); // kind: 0 road, 1 rail, 2 trench
-  void breakWay(int tile, int by); void links(); const Streets& streetsOf(int town); int townAt(int team, int tile); void yards(); void fold(Bld& q);
+  void breakWay(int tile, int by); void links(); const Streets& streetsOf(int town); int townAt(int team, int tile); void pave(); std::vector<u8> street; /* where the streets of towns run: as good as a road. Not saved, worked out again with the links */ void yards(); void fold(Bld& q);
   // ---- buildings
   std::string canPlace(int team, int type, int tx, int ty, const Bld* moving = nullptr); Bld* place(int team, int type, int tx, int ty, bool free = false); std::string pay(int team, const Cost& c, float x, float y, float reach = 640); bool afford(int team, const Cost& c, float x, float y, float reach = 640); void raze(Bld& q, int by); void hurtB(Bld& q, float d, int by); void finish(Bld& q); void ownGround(); void townsNow(); void townWork(float dt); void capture(float dt); std::string moveB(Bld& q, int tx, int ty); std::string removeB(Bld& q); int dockFor(int tx, int ty, int w, int h, Pt* pier); bool roadThere(int team, int type, int tx, int ty); std::string upgrade(Bld& q); int lyingAt(int tx, int ty, int w, int h, int kind); Bld* source(int team, Mat m, float need, float x, float y, float reach); float total(int team, Mat m) const; void makeGoods(float dt);
   // ---- troops
