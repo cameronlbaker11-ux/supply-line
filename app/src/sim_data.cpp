@@ -78,11 +78,12 @@ const BInfo BUILD[BTYPES] = {
   {"Missile silo", "One huge missile, almost anywhere.", 5, 4, {400, 60, 160, 160, 200}, 1400, 80, {0, 0, 0, 300, 300}, T_SILO, 0},
   {"Emplacement", "Sandbags and a machine gun.", 2, 2, {40}, 320, 6, {}, T_WORKS, 0},
   {"Beach bunker", "Concrete, with a cannon and machine guns that cover the shore.", 3, 2, {100, 0, 30}, 1500, 24, {80}, T_WORKS, 0},
-  {"Vehicle blockers", "Steel and concrete that stop vehicles, not men.", 1, 1, {4}, 260, 1.5f, {}, T_WORKS, 0}};
+  {"Vehicle blockers", "Steel and concrete that stop vehicles, not men.", 1, 1, {4}, 260, 1.5f, {}, T_WORKS, 0},
+  {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_LOGI, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
-  {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub and fuel silo", 0, 1, 160, {T_RAIL}},
+  {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub, mass depot and fuel silo", 0, 1, 160, {T_RAIL}},
   {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"Cities", "Towns may grow into cities", 1, 1, 130, {T_BARRACKS}},
   {"Field works", "Forward bases, trenches, bunkers, field engineers", 2, 0, 40, {}}, {"Artillery", "Field guns and heavies", 2, 1, 80, {T_WORKS}}, {"Armour", "Light tanks and troop carriers", 1, 2, 110, {T_REFINED}}, {"Tanks", "Heavier tanks", 1, 3, 150, {T_ARMOUR}}, {"Mines", "Land mines and sea mines", 2, 2, 60, {T_WORKS}},
   {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},

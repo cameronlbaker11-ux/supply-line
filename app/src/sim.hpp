@@ -25,10 +25,10 @@ inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
 inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
-enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, BTYPES };
+enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, BTYPES };
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
 extern const BInfo BUILD[BTYPES];
-inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE; } // stores goods and feeds troops near it
+inline bool isBase(int t) { return t == DEPOT || t == FORT || t == STATION || t == HUB || t == HARBOUR || t == PORT || t == STRIP || t == AIRFIELD || t == AIRBASE || t == MASSDEPOT; } // stores goods and feeds troops near it
 inline bool hasRail(int t) { return t == STATION || t == HUB; } inline bool hasQuay(int t) { return t == HARBOUR || t == PORT; } inline bool hasStrip(int t) { return t == STRIP || t == AIRFIELD || t == AIRBASE || t == HUB; }
 inline bool aims(int t) { return t == BIGGUNS || t == COASTGUN || t == MISSILES || t == SILO || t == DRONEHUB; }
 // ---- research ----
@@ -46,6 +46,8 @@ struct Unit {
 struct Bld {
   int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
   Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; };
+// A mass depot keeps some of its resources back: recipe is its slider, 0 (all export) to 10 (all import). What is above that may be spent or sent on.
+inline float keeps(const Bld& q, int m) { return q.type == MASSDEPOT && m == BASIC ? q.cap[BASIC] * q.recipe / 10 : 0; } inline float spare(const Bld& q, int m) { return std::max(0.f, q.has[m] - keeps(q, m)); }
 struct Town { int id = 0; u8 team = 0, level = 0; short n = 0; float x = 0, y = 0, food = 0; bool hungry = false; float since = 0; char name[16] = {}; }; // level: 0 houses, 1 town, 2 city
 struct Item { u8 type; int at; float left; bool paid; }; // something being trained or made
 struct Shell { u8 kind, team; float x, y, X, Y, t, T, dmg, splash; int from, tgt; u8 big; float vx, vy, hp; }; // kind: a Weapon, or 100 rocket, 101 silo missile, 102 interceptor, 103 torpedo, 104 parachute
