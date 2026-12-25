@@ -1,6 +1,7 @@
 // The streets of a town, as the rules see them: where its main streets run, where they lead out of town, and the loading depot that keeps what it makes.
 // The drawing of cities (game_city.cpp) starts from the same streets, so what is seen is what counts.
 #include "sim.hpp"
+#include "steady.hpp"
 #include <algorithm>
 #include <cmath>
 #include <queue>
@@ -40,7 +41,13 @@ void laneTo(Streets& S, int town) { // a lane from the doors of the loading depo
     std::vector<int> P(w * h, -2), Q; const int y = q.ty + q.h + APRON; for (int x : {q.tx + 2, q.tx + 3, q.tx + 1}) if (open(x, y) && Q.empty()) { Q.push_back(at(x, y)); P[at(x, y)] = -1; } int got = -1; for (size_t k = 0; k < Q.size() && got < 0; k++) { const int i = Q[k], X = x0 + i % w, Y = y0 + i / w; if (S.ave[i]) { got = i; break; } for (int d = 0; d < 8; d++) { static const int D[8][2] = {{0, 1}, {1, 0}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}; const int e = X + D[d][0], f = Y + D[d][1]; if (!open(e, f) || S.inside(e, f) || (d > 3 && (!open(e, Y) || !open(X, f))) || P[at(e, f)] != -2) continue; P[at(e, f)] = i; Q.push_back(at(e, f)); } }
     if (got >= 0) for (int i = got; i >= 0; i = P[i]) S.way[i] = 1; }
 }
-void Sim::pave() { // the streets of every town, for whoever drives or walks through
+void Sim::fell() { // builders take down the wood round whatever they put up, further round the big things; the edge is a ragged one
+  u32 sig = 7; for (auto& q : b) if (!q.gone) sig = ((sig * 31 + q.id) * 31 + q.type) * 31 + q.ty * world.W + q.tx; if (sig == stood && int(bare.size()) == world.N) return; stood = sig; // nothing went up or came down
+  static std::vector<u8> was; was.swap(bare); if (int(was.size()) != world.N) was.assign(world.N, 0); bare.assign(world.N, 0);
+  for (auto& q : b) if (!q.gone && q.type != BLOCKER && q.type != CACHE) { const int r = q.type == NEST || q.type == BUNKER ? 3 : 4 + min(3, max(q.w, q.h) / 3); for (int y = max(0, q.ty - r); y < min(world.H, q.ty + q.h + r); y++) for (int x = max(0, q.tx - r); x < min(world.W, q.tx + q.w + r); x++) { const int i = y * world.W + x; if (world.ground[i] != FOREST || bare[i]) continue; const int a = max({q.tx - x, x - q.tx - q.w + 1, 0}), c = max({q.ty - y, y - q.ty - q.h + 1, 0}); if (steady::length(a, c) <= r - (u32(x * 7919 + y * 104729) * 2654435761u >> 30) * .5f) bare[i] = 1; } }
+  for (auto& q : b) if (!q.gone) for (int y = max(0, q.ty - 8); y < min(world.H, q.ty + q.h + 8); y++) for (int x = max(0, q.tx - 8); x < min(world.W, q.tx + q.w + 8); x++) if (const int i = y * world.W + x; was[i] != bare[i]) { was[i] = bare[i]; dirty.push_back(i); }
+}
+void Sim::pave() { fell(); // the streets of every town, for whoever drives or walks through
   street.assign(world.N, 0); for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); for (int y = S.y0; y < S.y1; y++) for (int x = S.x0; x < S.x1; x++) if (S.way[(y - S.y0) * S.w + x - S.x0]) street[y * world.W + x] = 1; }
   for (auto& q : b) if (!q.gone && q.built && q.type == YARD) for (int y = q.h; y < q.h + APRON; y++) for (int x = 0; x < q.w; x++) if (world.in(q.tx + x, q.ty + y)) street[(q.ty + y) * world.W + q.tx + x] = 1;
 }

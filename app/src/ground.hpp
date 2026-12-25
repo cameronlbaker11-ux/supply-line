@@ -4,7 +4,7 @@
 constexpr int CH = 256; // side of a square, in pixels
 struct RGB { u8 r, g, b; };
 // What lies on top of the ground on one tile; the game fills this in.
-struct Laid { u8 road = 0, rail = 0, trench = 0, yard = 0, ave = 0; }; // bits of road, rail, trench: 1 there, 2 broken; yard: 1 trodden earth, 2 cobbles, 3 paving slabs, 4 a tarred street; ave: 1 the middle of a main street, and above it the era, 0 to 3
+struct Laid { u8 road = 0, rail = 0, trench = 0, yard = 0, ave = 0, bare = 0; }; // bits of road, rail, trench: 1 there, 2 broken; yard: 1 trodden earth, 2 cobbles, 3 paving slabs, 4 a tarred street; ave: 1 the middle of a main street, and above it the era, 0 to 3
 void groundInit(int seed);
 // A square covers CH * step pixels of the world each way, one point for every step pixels: 1 close up, 2 and 4 from further away.
 // laid: tiles from the one before its first, 16 * step + 2 a side, or null. From further away woods and mountains are painted in too.

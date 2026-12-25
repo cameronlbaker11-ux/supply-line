@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include "steady.hpp"
 World world;
 const char* nationName(int n) { static const char* k[] = {"Nobody", "Ostmark", "Velyria", "Karsund", "Torvale", "Meridon", "Askarra", "Brennmoor", "Solvane", "Drakhar", "Lorrenne", "The Ice"}; return n >= 0 && n < 12 ? k[n] : "?"; }
 const BiomeInfo BIOME[BIOMES] = {
@@ -18,5 +19,13 @@ bool World::load(const std::string& path) {
   // landmasses, and open: the part of each that can be walked to from the rest of it
   auto parts = [&](auto can, std::vector<int>& id) { id.assign(N, 0); std::vector<int> size{0}, s; for (int i = 0; i < N; i++) if (!id[i] && can(i)) { int k = size.size(), n = 0; s = {i}; id[i] = k; while (!s.empty()) { int j = s.back(); s.pop_back(); n++; int x = j % W, y = j / W; for (int c = 0; c < 4; c++) { int X = x + (c == 0) - (c == 1), Y = y + (c == 2) - (c == 3), e = Y * W + X; if (in(X, Y) && !id[e] && can(e)) { id[e] = k; s.push_back(e); } } } size.push_back(n); } return size; };
   isleSize = parts([&](int i) { return ground[i] != SEA; }, isle); std::vector<int> lab; auto sz = parts([&](int i) { u8 g = ground[i]; return g == PLAIN || g == FOREST || g == SNOW || g == FORD; }, lab); std::vector<int> best(isleSize.size(), 0);
-  for (int i = 0; i < N; i++) if (lab[i] && sz[lab[i]] > sz[best[isle[i]]]) best[isle[i]] = lab[i]; open.assign(N, 0); for (int i = 0; i < N; i++) open[i] = lab[i] && best[isle[i]] == lab[i]; return true;
+  for (int i = 0; i < N; i++) if (lab[i] && sz[lab[i]] > sz[best[isle[i]]]) best[isle[i]] = lab[i]; open.assign(N, 0); for (int i = 0; i < N; i++) open[i] = lab[i] && best[isle[i]] == lab[i]; laid = sites; mixed = 0; return true;
+}
+void World::mix(u32 seed) { // every war has its oil and ore somewhere else, about as far from each capital as before, so that nobody gains by it
+  if (!(seed & MIXED)) seed = 0; if (seed == mixed) return; mixed = seed; sites = laid; if (seed) {
+    std::vector<u8> full(N, 0); auto mark = [&](const Site& s, int m, int by) { for (int y = s.y - m; y < s.y + s.h() + m; y++) for (int x = s.x - m; x < s.x + s.w() + m; x++) if (in(x, y)) full[y * W + x] += by; }; for (auto& s : sites) mark(s, s.kind == OLDTOWN ? 11 : 7, 1);
+    for (size_t n = 0; n < sites.size(); n++) { Site& s = sites[n]; if (s.kind == OLDTOWN) continue; mark(s, 7, -1); const Site* c = nullptr; for (auto& e : start) if (e.nation == s.nation) c = &e; const int home = nation[s.y * W + s.x], land = isle[s.y * W + s.x]; const float ox = c ? c->x : s.x, oy = c ? c->y : s.y, d = c ? std::sqrt(float((s.x - ox) * (s.x - ox) + (s.y - oy) * (s.y - oy))) : 40;
+      for (int k = 0; k < 500; k++) { const float a = hash3(n, k, seed) * 6.2831853f, r = d * (c ? .75f + hash3(n, k, seed + 1) * .5f : hash3(n, k, seed + 1)); Site z = s; z.x = int(ox + steady::cosine(a) * r); z.y = int(oy + steady::sine(a) * r); bool ok = !c || (std::abs(z.x - ox) > 13 || std::abs(z.y - oy) > 13); for (int y = z.y - 1; y < z.y + z.h() + 1 && ok; y++) for (int x = z.x - 1; x < z.x + z.w() + 1; x++) { const int i = y * W + x; if (!in(x, y) || full[i] || !open[i] || nation[i] != home || isle[i] != land || (ground[i] != PLAIN && ground[i] != FOREST && ground[i] != SNOW)) { ok = false; break; } } if (ok) { s = z; break; } }
+      mark(s, 7, 1); } }
+  std::fill(field.begin(), field.end(), 0); for (auto& s : sites) if (s.kind != OLDTOWN) for (int y = 0; y < s.h(); y++) for (int x = 0; x < s.w(); x++) if (in(s.x + x, s.y + y)) field[(s.y + y) * W + s.x + x] = 1;
 }
