@@ -6,9 +6,11 @@
 <key>CFBundleIdentifier</key><string>game.supplyline.mac</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>3.1</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>3.2</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.strategy-games</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Supply Line looks for wars that friends have started on the same Wi-Fi.</string>
+<key>NSBonjourServices</key><array><string>_supplyline._tcp</string></array>
 </dict></plist>
