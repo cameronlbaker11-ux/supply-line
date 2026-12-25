@@ -47,7 +47,7 @@ const UInfo UNIT[UTYPES] = {
   {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 30, 0, 10}, 1, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
   {"Short drone", "Slow and dear, but hits exactly what it is sent at.", FLY, {25, 5, 0, 15, 12}, 0, 14, 30, 1, 74, 8, {}, 0, 0, T_DRONE, 0, 2.4f},
   {"Long drone", "The same over a very long way.", FLY, {45, 15, 10, 30, 25}, 0, 26, 50, 1, 86, 8, {}, 0, 0, T_DRONE, 0, 1.6f},
-  {"Demolition team", "Blows up buildings, roads and track with charges. Right-click what should go.", FOOT, {70, 0, 0, 25}, 3, 28, 95, 3, 27, 8, {RIFLE}, 0, 0, T_EXPLO, 0, 9},
+  {"Demolition team", "Blows up buildings, roads and track with charges. Click what should go.", FOOT, {70, 0, 0, 25}, 3, 28, 95, 3, 27, 8, {RIFLE}, 0, 0, T_EXPLO, 0, 9},
   {"Support squad", "Medics. Squads close by heal, shoot 10% better and use fewer supplies.", FOOT, {60}, 3, 24, 85, 3, 28, 8, {RIFLE}, 0, 0, T_BARRACKS, 0, 9},
   {"Snipers", "Two men with long rifles. Far reach against troops, and hard to spot.", FOOT, {75, 0, 10}, 2, 30, 55, 2, 28, 15, {SNIPE}, 0, 0, T_BARRACKS, 0, 9},
   {"Commander", "Leads a regiment and learns as it fights. Cannot fall while any of it stands.", FOOT, {}, 0, 0, 120, 1, 36, 10, {RIFLE}, 0, 0, T_NONE, 0, 9}};
