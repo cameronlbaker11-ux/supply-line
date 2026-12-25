@@ -2,7 +2,7 @@
 World world;
 const char* nationName(int n) { static const char* k[] = {"Nobody", "Ostmark", "Velyria", "Karsund", "Torvale", "Meridon", "Askarra", "Brennmoor", "Solvane", "Drakhar", "Lorrenne", "The Ice"}; return n >= 0 && n < 12 ? k[n] : "?"; }
 const BiomeInfo BIOME[BIOMES] = {
-  {"Meadow", "Towns grow more rations", "Open ground", 1, 1, 1, 1, 1}, {"Desert", "Vehicles are fast, wide views", "Troops use supplies faster", .95f, 1.3f, 1.25f, 1, 1.6f}, {"Jungle", "Good cover for troops", "Slow off the road, short sight", .8f, .55f, .65f, .72f, 1.1f},
+  {"Meadow", "Cities grow faster", "Open ground", 1, 1, 1, 1, 1}, {"Desert", "Vehicles are fast, wide views", "Troops use supplies faster", .95f, 1.3f, 1.25f, 1, 1.6f}, {"Jungle", "Good cover for troops", "Slow off the road, short sight", .8f, .55f, .65f, .72f, 1.1f},
   {"Marsh", "Oil wells pump more", "Very slow off the road", .65f, .45f, 1, .9f, 1.1f}, {"Hills", "Far views, mines dig more", "Vehicles are slow off the road", .85f, .75f, 1.35f, .9f, 1}, {"Snow", "Mines dig more", "Slow, and supplies run down faster", .8f, .7f, 1, 1, 1.35f}};
 bool World::load(const std::string& path) {
   FILE* f = fopen(path.c_str(), "rb"); if (!f) return false; int hd[6]; if (fread(hd, 4, 6, f) != 6 || hd[0] != 0x50414D53) { fclose(f); return false; }

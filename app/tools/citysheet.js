@@ -1,0 +1,6 @@
+// A sheet of every city building in every era: node tools/citysheet.js out.ppm [nation]
+const { load } = require('./art.js'), A = load().makeAll(), fs = require('fs'), C = A.civ[+process.argv[3] || 1], cols = ['home', 'home+', 'market', 'works', 'clinic', 'flats', 'church', 'office', 'park', 'hall'];
+const at = (k, e) => k === 'home' ? e ? [C['home' + e][0], C['home' + e][1]] : [A.house[0][0], A.house[0][1]] : k === 'home+' ? e ? [C['home' + e][2], C['home' + e][3]] : [A.house[0][2], A.house[0][3]] : k === 'hall' ? [e ? C.hall[e - 1] : A.cityHall[+process.argv[3] || 1]] : [C[k][e]];
+const W = 12 * 52, RH = 92, H = 4 * RH, O = Buffer.alloc(W * H * 3); for (let i = 0; i < W * H; i++) { O[i * 3] = 92; O[i * 3 + 1] = 122; O[i * 3 + 2] = 70; }
+for (let e = 0; e < 4; e++) { let x = 24; for (const k of cols) for (const s of at(k, e)) { const c = s.c, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const X = x + i - s.ox, Y = e * RH + 74 + j - s.oy, q = (j * c.width + i) * 4, a = d[q + 3] / 255; if (!a || X < 0 || Y < 0 || X >= W || Y >= H) continue; for (let z = 0; z < 3; z++) O[(Y * W + X) * 3 + z] = O[(Y * W + X) * 3 + z] * (1 - a) + d[q + z] * a; } x += 52; } }
+fs.writeFileSync(process.argv[2], Buffer.concat([Buffer.from(`P6\n${W} ${H}\n255\n`), O]));

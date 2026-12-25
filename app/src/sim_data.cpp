@@ -18,7 +18,7 @@ const WInfo WEAPON[WTYPES] = {
 const char* RANK[6] = {"", "Lieutenant", "Captain", "Major", "Colonel", "General"}; const float RANK_AT[6] = {0, 0, 500, 1500, 3500, 7000}; const char* RANK_GIVES[6] = {"", "", "hits 12% harder", "takes 12% less damage", "moves 12% faster and uses fewer supplies", "heals between fights"};
 // name, text, move, {cost}, population, seconds, hp, men, speed, sight, {weapons}, hold, seats, tech, fuel a tile, turn
 const UInfo UNIT[UTYPES] = {
-  {"Rifle squad", "Holds ground and takes towns. Five men.", FOOT, {30}, 5, 14, 100, 5, 26, 8, {RIFLE}, 0, 0, T_NONE, 0, 9},
+  {"Rifle squad", "Holds ground and takes cities. Five men.", FOOT, {30}, 5, 14, 100, 5, 26, 8, {RIFLE}, 0, 0, T_NONE, 0, 9},
   {"Builders", "Lay roads and track, and put up buildings.", FOOT, {25}, 2, 10, 45, 2, 31, 6, {}, 0, 0, T_NONE, 0, 9},
   {"Field engineers", "Carry 150 resources of their own to build with. Clear mines, and can lay a road behind them.", FOOT, {60}, 3, 20, 80, 3, 29, 8, {RIFLE}, 150, 0, T_WORKS, 0, 9},
   {"Commandos", "Few and very dear. Rocket launcher with four rockets, C4 and strong rifles. Hard to spot.", FOOT, {160, 0, 40, 30, 10}, 4, 55, 340, 4, 37, 11, {MG, ROCKET}, 0, 0, T_BARRACKS, 0, 9},
@@ -51,8 +51,9 @@ const UInfo UNIT[UTYPES] = {
   {"Snipers", "Two men with long rifles. Far reach against troops, and hard to spot.", FOOT, {75, 0, 10}, 2, 30, 55, 2, 28, 15, {SNIPE}, 0, 0, T_BARRACKS, 0, 9},
   {"Commander", "Leads a regiment and learns as it fights. Cannot fall while any of it stands.", FOOT, {}, 0, 0, 120, 1, 36, 10, {RIFLE}, 0, 0, T_NONE, 0, 9}};
 // name, text, w, h, {cost}, hp, seconds to build, stores {basic, fuel, refined, explosive, smart}, tech, slots
+const RInfo ROLE[ROLES] = {{"Homes", "homes", "People and resources", 0, 0}, {"Market", "markets", "More resources", .15f, 0}, {"Workshops", "workshops", "More resources", .1f, 0}, {"Clinic", "clinics", "More people", 0, .04f}, {"Flats", "blocks of flats", "More people", 0, .03f}, {"Church", "churches", "A few more people", 0, .015f}, {"Offices", "offices", "A lot more resources", .2f, 0}, {"Park", "parks", "A few more people", 0, .015f}};
 const BInfo BUILD[BTYPES] = {
-  {"House", "People live here. Houses close together become a town, and ten or more a city.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
+  {"House", "People live here. Three or more close together become a city, and a bigger city gets markets, flats and more.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
   {"Depot", "Stores goods and supplies troops around it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
   {"Forward base", "A depot with guns of its own.", 2, 2, {90}, 1300, 22, {700, 200, 200, 200, 160}, T_WORKS, 0},
   {"Barracks", "Trains troops wherever you put it.", 4, 3, {80}, 700, 20, {240, 0, 60, 80, 40}, T_BARRACKS, 0},
@@ -84,7 +85,7 @@ const BInfo BUILD[BTYPES] = {
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
   {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub, mass depot and fuel silo", 0, 1, 160, {T_RAIL}},
-  {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"Cities", "Towns may grow into cities", 1, 1, 130, {T_BARRACKS}},
+  {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"City planning", "Markets and other city buildings give twice as much", 1, 1, 130, {T_BARRACKS}},
   {"Field works", "Forward bases, trenches, bunkers, field engineers", 2, 0, 40, {}}, {"Artillery", "Field guns and heavies", 2, 1, 80, {T_WORKS}}, {"Armour", "Light tanks and troop carriers", 1, 2, 110, {T_REFINED}}, {"Tanks", "Heavier tanks", 1, 3, 150, {T_ARMOUR}}, {"Mines", "Land mines and sea mines", 2, 2, 60, {T_WORKS}},
   {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},
   {"Flight", "Airfields, fighters, cargo planes and scouts", 4, 0, 80, {}}, {"Bombers", "Bombers", 4, 1, 120, {T_AIR, T_EXPLO}}, {"Airbases", "Eight planes in one place", 4, 2, 190, {T_BOMBER}}, {"Helicopters", "Helicopters and helipads", 4, 3, 210, {T_ERA2, T_BOMBER}}, {"Drones", "Drone hub", 4, 4, 320, {T_ERA3, T_SMART}},
