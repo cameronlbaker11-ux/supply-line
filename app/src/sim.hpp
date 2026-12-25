@@ -56,12 +56,15 @@ struct Shell { u8 kind, team; float x, y, X, Y, t, T, dmg, splash; int from, tgt
 struct MineF { int id; u8 team; bool sea, laid; float x, y; };
 struct Band { u8 level = 0; short men = 0; int boss = 0; float x = 0, y = 0; }; // a regiment and the commander who leads it
 extern const char* RANK[6]; extern const float RANK_AT[6]; extern const char* RANK_GIVES[6];
-struct Truce { float mood = 0; bool war = false, ally = false; float raids = 0, since = 0; };
+struct Truce { float mood = 0; bool war = false, ally = false, ask = false; float raids = 0, since = 0; };
 struct Team {
   bool out = false, ai = false; u8 side = 0; float pop = 40, food = 60, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
   int foe = 0; float next = 0, act = 0; int mode = 0; Pt rally; bool rallied = false; int lost = 0, killed = 0; float moved = 0; int homeTown = 0; float calm = 0; Pt start; int stage = 0; int hits = 0; float probe = 0; };
 struct Event { std::string kind, text; float x = 0, y = 0, a = 0; int team = 0, n = 0; };
-struct Rules { int level = 1; bool creative = false, world = false; int you = 1; u32 seed = 1; }; // level: 0 easy, 1 normal, 2 hard
+struct Rules { int level = 1; bool creative = false, world = false; u16 humans = 0; int you = 1; u32 seed = 1; }; static_assert(sizeof(Rules) == 16); // humans: one bit for each nation led by a player; it sits where older saves have a gap
+// ---- orders ----
+enum CK : u8 { C_TRAIN, C_UNTRAIN, C_SENTRY, C_ARMY, C_JOIN, C_RALLYB, C_RALLY, C_BOARD, C_SUPPLY, C_TRAINTO, C_SAB, C_GO, C_LAND, C_BACK, C_STOP, C_AIM, C_CEASE, C_PLACE, C_WAY, C_MINES, C_FLY, C_FLYSHIP, C_SUBFIRE, C_STRIKE, C_MOVEB, C_REMOVE, C_RAZE, C_ERASE, C_RECIPE, C_UPGRADE, C_HOLD, C_DECK, C_DIG, C_DISBAND, C_OUT, C_LEARN, C_OFFER, C_WAR, C_UNALLY, C_GIFT, C_ARMOUR, C_PITCH, C_PACK, C_SPAWN, C_LEAVE, CKINDS };
+struct Cmd { u8 k = 0, team = 0; int a = 0, b = 0, c = 0, d = 0; float x = 0, y = 0; std::vector<int> ids; }; // level: 0 easy, 1 normal, 2 hard
 struct Sim {
   Rules rules; float t = 0, setup = 600; int nextId = 1; u32 rng = 1; int over = 0; // over: 1 won, 2 lost
   std::vector<Unit> u; std::vector<Bld> b; std::vector<Town> towns; std::vector<Shell> shells; std::vector<MineF> mines; Team teams[NATIONS + 1];
@@ -70,9 +73,9 @@ struct Sim {
   std::vector<Event> events; std::vector<int> dirty; bool wayMoved = true, bldMoved = true; float nextLinks = 0, nextLook = 0, nextOwn = 0, nextTown = 0; int ownRow = 0; long tick = 0;
   // looked up, never saved
   std::vector<Band> band; int who = 0; Band* bandOf(const Unit& q) { return q.army && band.size() ? &band[q.team * 256 + q.army] : nullptr; } int levelOf(const Unit& q) { Band* z = bandOf(q); return z ? z->level : 0; } bool shielded(const Unit& q) { if (q.type != COMMANDER) return false; Band* z = bandOf(q); return z && z->men > 0; } void bands(); void lead(int team, int army); void earn(float xp);
-  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
+  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> used; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
   // ---- setting up
-  void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); void rebuild();
+  void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); bool write(FILE* f) const; bool read(FILE* f, bool together = false); std::string obey(const Cmd& c); bool human(int k) const { return k > 0 && rules.humans >> k & 1; } bool takeOver(int k, bool person); void alliances(bool on); u32 print() const; std::string pitch(Unit& q, float x, float y); void posts(Unit& q, float dt); void rebuild();
   // ---- small things
   float rnd() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.f; } Unit* unit(int id); Bld* bld(int id); Bld* bldAt(int tile) { return tile < 0 || !at[tile] ? nullptr : bld(at[tile]); } Town* town(int id);
   bool foes(int a, int b) const { return a && b && a != b && teams[a].to[b].war; } bool pals(int a, int b) const { return a == b || (a && b && teams[a].to[b].ally); } bool can(int team, int tech) const { return !tech || teams[team].tech[tech]; } bool quiet() const { return t < setup; }
@@ -91,5 +94,5 @@ struct Sim {
   void war(int a, int b, const std::string& why); void ally(int a, int b); void think(int team); void research(float dt); std::string learn(int team, int tech); void grudge(int victim, int by, float d, bool secret); std::string offer(int a, int b); std::string jointStrike(int a, int b, int target); void warden(float dt); std::string locked(int team, int tech) const; float strength(int team, float x, float y, float r) const;
 };
 template <class F> void Sim::near(float x, float y, float r, F f) { const int C = 128, nx = world.W * T / C + 1, ny = world.H * T / C + 1; int a0 = std::max(0, int((x - r) / C)), a1 = std::min(nx - 1, int((x + r) / C)), b0 = std::max(0, int((y - r) / C)), b1 = std::min(ny - 1, int((y + r) / C)); for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) for (int i : cell[b * nx + a]) { Unit& q = u[i]; if (q.gone || q.in) continue; float dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy; if (d <= r * r) f(q, std::sqrt(d)); } }
-inline float dist(float a, float b, float c, float d) { return std::hypot(a - c, b - d); }
+inline float dist(float a, float b, float c, float d) { return std::sqrt((a - c) * (a - c) + (b - d) * (b - d)); }
 extern Sim sim;

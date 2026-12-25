@@ -1,5 +1,6 @@
 // The numbers. Goods are basic, fuel, refined, explosive, smart, in that order.
 #include "sim.hpp"
+#include "steady.hpp"
 Sim sim;
 const char* MATNAME[MATS] = {"Resources", "Fuel", "Refined", "Explosive", "Smart", "Crude oil", "Ore", "Nitre", "Rare earth"};
 //                                name          range every  dmg splash man  car  ship wall air  eats  ate
