@@ -42,7 +42,7 @@ const UInfo UNIT[UTYPES] = {
   {"Aircraft carrier", "Carries three planes, and refuels and repairs them from its own fuel.", SAIL, {300, 80, 260, 0, 40}, 12, 150, 1300, 1, 56, 14, {FLAK, MG}, 400, 3, T_FLATTOP, .1f, .4f},
   {"Fighter", "Takes off by itself against planes and troops near its field.", FLY, {60, 10, 20}, 1, 26, 70, 1, 165, 14, {MG}, 0, 0, T_AIR, .012f, 2.6f},
   {"Bomber", "Bombs a place you choose. Each raid takes explosive.", FLY, {90, 15, 40}, 3, 40, 170, 1, 92, 12, {BOMB}, 0, 0, T_BOMBER, .03f, 1.15f},
-  {"Cargo plane", "Flies goods between airfields. Drops supplies to squads in the field, or squads and a light tank by parachute.", FLY, {70, 10, 20}, 2, 32, 130, 1, 100, 11, {}, 180, 3, T_AIR, .02f, 1.3f},
+  {"Cargo plane", "Flies goods between airfields. Drops supply caches in the field, or squads and a light tank by parachute.", FLY, {70, 10, 20}, 2, 32, 130, 1, 100, 11, {}, 180, 3, T_AIR, .02f, 1.3f},
   {"Scout plane", "Flies very far to see what the enemy has. One light gun.", FLY, {45, 8, 10}, 1, 20, 50, 1, 140, 22, {RIFLE}, 0, 0, T_AIR, .004f, 2.2f},
   {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 30, 0, 10}, 1, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
   {"Short drone", "Slow and dear, but hits exactly what it is sent at.", FLY, {25, 5, 0, 15, 12}, 0, 14, 30, 1, 74, 8, {}, 0, 0, T_DRONE, 0, 2.4f},
@@ -55,7 +55,7 @@ const UInfo UNIT[UTYPES] = {
 const RInfo ROLE[ROLES] = {{"Homes", "homes", "People and resources", 0, 0}, {"Market", "markets", "More resources", .15f, 0}, {"Workshops", "workshops", "More resources", .1f, 0}, {"Clinic", "clinics", "More people", 0, .04f}, {"Flats", "blocks of flats", "More people", 0, .03f}, {"Church", "churches", "A few more people", 0, .015f}, {"Offices", "offices", "A lot more resources", .2f, 0}, {"Park", "parks", "A few more people", 0, .015f}};
 const BInfo BUILD[BTYPES] = {
   {"House", "Three close together make a town, which grows a little more rations than it eats. Ten make a city: more resources, but it eats more than it grows.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
-  {"Depot", "Stores goods and supplies troops around it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
+  {"Depot", "Stores goods and supplies troops around it. Goes anywhere along a road, and other buildings go round it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
   {"Forward base", "A depot with guns of its own.", 2, 2, {90}, 1300, 22, {700, 200, 200, 200, 160}, T_WORKS, 0},
   {"Barracks", "Trains troops wherever you put it.", 4, 3, {80}, 700, 20, {240, 0, 60, 80, 40}, T_BARRACKS, 0},
   {"Factory", "Makes vehicles and guns, or turns ore, nitre and rare earth into finished goods.", 5, 3, {130}, 800, 28, {400, 120, 200, 200, 160}, T_NONE, 0},
@@ -81,7 +81,8 @@ const BInfo BUILD[BTYPES] = {
   {"Emplacement", "Sandbags and a machine gun.", 2, 2, {40}, 320, 6, {}, T_WORKS, 0},
   {"Beach bunker", "Concrete, with a cannon and machine guns that cover the shore.", 3, 2, {100, 0, 30}, 1500, 24, {80}, T_WORKS, 0},
   {"Vehicle blockers", "Steel and concrete that stop vehicles, not men.", 1, 1, {4}, 260, 1.5f, {}, T_WORKS, 0},
-  {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_LOGI, 0}};
+  {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_LOGI, 0},
+  {"Supply cache", "Dropped by cargo planes. Troops and vehicles come to it for supplies, and builders nearby use it.", 2, 2, {}, 140, 1, {400, 200}, T_NONE, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},

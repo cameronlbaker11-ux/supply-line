@@ -25,7 +25,7 @@ inline bool isShip(int t) { return UNIT[t].move == SAIL; } inline bool isAir(int
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP; }
 inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
-enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, BTYPES };
+enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, BTYPES };
 struct BInfo { const char* name; const char* text; u8 w, h; Cost cost; float hp, build; short cap[5]; u8 tech; u8 slots; }; // cap: what it stores of each finished good; slots: planes, or ships at the quay
 extern const BInfo BUILD[BTYPES];
 bool mainStreet(int dx, int dy); // whether a tile, counted from the corner of the hall, is kept open for a main street
@@ -59,6 +59,13 @@ struct Shell { u8 kind, team; float x, y, X, Y, t, T, dmg, splash; int from, tgt
 struct MineF { int id; u8 team; bool sea, laid; float x, y; };
 struct Band { u8 level = 0; short men = 0; int boss = 0; float x = 0, y = 0; }; // a regiment and the commander who leads it
 extern const char* RANK[6]; extern const float RANK_AT[6]; extern const char* RANK_GIVES[6];
+// ---- lines and escorts ----
+enum Form : u8 { F_LINE, F_RANKS, F_POINTS, F_WEDGE, F_RESERVE, FORMS }; struct FormInfo { const char *name, *text; }; extern const FormInfo LINEUP[FORMS];
+struct Front { u8 team = 0, army = 0, form = 0, flip = 0; int sum = 0, n = 0; Pt p[24]; }; static_assert(sizeof(Front) == 204); // a regiment's line; sum: who stood in it when places were last given out. A squad's place is its post, its rank is its slot: 0 line, 1 behind, 2 reserve
+struct Guard { int unit = 0, ward = 0, late = 0; }; // late: it has fallen back, and the ward waits
+bool holdsLine(int type); bool haulsGoods(int type); int spareOf(int form, int line); void postsFor(const Front& f, int line, int back, int spare, std::vector<Pt>& A, std::vector<Pt>& B, std::vector<Pt>& C); bool storesGoods(const Bld&); inline float feedReach(const Bld& q) { return q.type == HUB ? 280 : q.type == CACHE ? 120 : 210; }
+struct Owed { int id = 0, net = 0; Goods need{}, got{}; }; // a building ordered out of reach of any store: trucks bring what it takes along the road, and it goes up as fast as that comes
+struct Errand { int unit = 0; float x = 0, y = 0; }; // it has walked over to a supply cache, and goes back there afterwards
 struct Truce { float mood = 0; bool war = false, ally = false, ask = false; float raids = 0, since = 0; };
 struct Team {
   bool out = false, ai = false; u8 side = 0; float pop = 40, food = 200, income = 1; std::array<bool, TECHS> tech{}; std::array<float, TECHS> learnt{}; std::vector<u8> plan; Truce to[NATIONS + 1]; std::vector<Item> queue; int joinArmy = 0, haul = 0, freeHouses = 0;
@@ -66,7 +73,7 @@ struct Team {
 struct Event { std::string kind, text; float x = 0, y = 0, a = 0; int team = 0, n = 0; };
 struct Rules { int level = 1; bool creative = false, world = false; u16 humans = 0; int you = 1; u32 seed = 1; }; static_assert(sizeof(Rules) == 16); // humans: one bit for each nation led by a player; it sits where older saves have a gap
 // ---- orders ----
-enum CK : u8 { C_TRAIN, C_UNTRAIN, C_SENTRY, C_ARMY, C_JOIN, C_RALLYB, C_RALLY, C_BOARD, C_SUPPLY, C_TRAINTO, C_SAB, C_GO, C_LAND, C_BACK, C_STOP, C_AIM, C_CEASE, C_PLACE, C_WAY, C_MINES, C_FLY, C_FLYSHIP, C_SUBFIRE, C_STRIKE, C_MOVEB, C_REMOVE, C_RAZE, C_ERASE, C_RECIPE, C_UPGRADE, C_HOLD, C_DECK, C_DIG, C_DISBAND, C_OUT, C_LEARN, C_OFFER, C_WAR, C_UNALLY, C_GIFT, C_ARMOUR, C_PITCH, C_PACK, C_SPAWN, C_LEAVE, CKINDS };
+enum CK : u8 { C_TRAIN, C_UNTRAIN, C_SENTRY, C_ARMY, C_JOIN, C_RALLYB, C_RALLY, C_BOARD, C_SUPPLY, C_TRAINTO, C_SAB, C_GO, C_LAND, C_BACK, C_STOP, C_AIM, C_CEASE, C_PLACE, C_WAY, C_MINES, C_FLY, C_FLYSHIP, C_SUBFIRE, C_STRIKE, C_MOVEB, C_REMOVE, C_RAZE, C_ERASE, C_RECIPE, C_UPGRADE, C_HOLD, C_DECK, C_DIG, C_DISBAND, C_OUT, C_LEARN, C_OFFER, C_WAR, C_UNALLY, C_GIFT, C_ARMOUR, C_PITCH, C_PACK, C_SPAWN, C_LEAVE, C_FRONT, C_FORM, C_ESCORT, CKINDS };
 struct Cmd { u8 k = 0, team = 0; int a = 0, b = 0, c = 0, d = 0; float x = 0, y = 0; std::vector<int> ids; }; // level: 0 easy, 1 normal, 2 hard
 struct Sim {
   Rules rules; float t = 0, setup = 600; int nextId = 1; u32 rng = 1; int over = 0; // over: 1 won, 2 lost
@@ -74,9 +81,10 @@ struct Sim {
   std::vector<u8> road, roadTeam, rail, railTeam, trench, trenchTeam, own; std::vector<float> prog; std::vector<int> at; // for each tile; at: the building on it; own: whose ground it is
   std::vector<u8> sees[NATIONS + 1], known; // sees: ticks left of being in sight, for the player's side and each other; known: the player has been there
   std::vector<Event> events; std::vector<int> dirty; bool wayMoved = true, bldMoved = true; float nextLinks = 0, nextLook = 0, nextOwn = 0, nextTown = 0; int ownRow = 0; long tick = 0;
+  std::vector<Owed> sites; std::vector<Errand> errands; Owed* siteOf(int id); const Owed* siteOf(int id) const { return const_cast<Sim*>(this)->siteOf(id); } float brought(int id) const; int roadNet(int team, float x, float y) const; bool roadNear(int team, float x, float y) const; bool depotNear(int team, float x, float y) const; std::string standsWhy(int team, int type, float x, float y); /* why it may not stand there, for want of a road, a depot or goods */ void supplySites(); void toCaches(); bool dropCache(int team, float x, float y, Goods& g); bool onLine(const Unit& q); void settle(Unit& q, float x, float y); std::vector<Front> fronts; std::vector<Guard> guards; Front* frontOf(int team, int army); Guard* guardOf(int id); void faceOut(Front& f) const; std::string holdFront(int team, int army, int form, const std::vector<int>& tiles); std::string escort(int team, int ward, int from, std::vector<Unit*> P); void release(const std::vector<Unit*>& P); void holdLines(); void escorts(); float pace(int id) const;
   // looked up, never saved
   std::vector<Band> band; int who = 0; Band* bandOf(const Unit& q) { return q.army && band.size() ? &band[q.team * 256 + q.army] : nullptr; } int levelOf(const Unit& q) { Band* z = bandOf(q); return z ? z->level : 0; } bool shielded(const Unit& q) { if (q.type != COMMANDER) return false; Band* z = bandOf(q); return z && z->men > 0; } void bands(); void lead(int team, int army); void earn(float xp);
-  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> used; std::vector<int> todo; std::vector<int> netOf; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
+  std::unordered_map<int, int> ui, bi; std::vector<std::vector<int>> cell; std::vector<int> used; std::vector<int> todo; std::vector<int> netOf, netRoot; std::unordered_map<int, std::vector<Pt>> path; std::unordered_map<int, std::vector<int>> far_; std::unordered_map<int, std::vector<Pt>> track, trail; Pt slotPos(const Unit& q) const; void tally(); std::string sendTrain(Unit& q, int station);
   // ---- setting up
   void start(const Rules& r); void step(); bool save(const std::string& f) const; bool load(const std::string& f); bool write(FILE* f) const; bool read(FILE* f, bool together = false); std::string obey(const Cmd& c); bool human(int k) const { return k > 0 && rules.humans >> k & 1; } bool takeOver(int k, bool person); void alliances(bool on); u32 print() const; std::string pitch(Unit& q, float x, float y); void posts(Unit& q, float dt); void rebuild();
   // ---- small things
