@@ -8,8 +8,8 @@ bool World::load(const std::string& path) {
   FILE* f = fopen(path.c_str(), "rb"); if (!f) return false; int hd[6]; if (fread(hd, 4, 6, f) != 6 || hd[0] != 0x50414D53) { fclose(f); return false; }
   W = hd[1]; H = hd[2]; N = W * H; ground.resize(N); nation.resize(N); start.resize(hd[4]); sites.resize(hd[3]);
   bool ok = fread(ground.data(), 1, N, f) == size_t(N) && fread(nation.data(), 1, N, f) == size_t(N) && (bio.resize(N), fread(bio.data(), 1, N, f) == size_t(N)) && fread(start.data(), 16, start.size(), f) == start.size() && fread(sites.data(), 16, sites.size(), f) == sites.size(); fclose(f); if (!ok) return false;
-  for (auto& s : sites) if (s.kind != OLDTOWN) { int w = s.kind == OIL ? 4 : 8, h = s.kind == OIL ? 4 : 6; for (int y = s.y - 1; y <= s.y + h; y++) for (int x = s.x - 1; x <= s.x + w; x++) if (in(x, y)) { u8& g = ground[y * W + x]; if (g == MOUNT || g == WATER) g = PLAIN; } } // a field is always level and dry
-  field.assign(N, 0); for (auto& s : sites) if (s.kind != OLDTOWN) for (int y = 0; y < (s.kind == OIL ? 4 : 6); y++) for (int x = 0; x < (s.kind == OIL ? 4 : 8); x++) if (in(s.x + x, s.y + y)) field[(s.y + y) * W + s.x + x] = 1;
+  for (auto& s : sites) if (s.kind != OLDTOWN) { int w = s.w(), h = s.h(); for (int y = s.y - 2; y < s.y + h + 2; y++) for (int x = s.x - 2; x < s.x + w + 2; x++) if (in(x, y)) { u8& g = ground[y * W + x]; if (g == MOUNT || g == WATER) g = PLAIN; } } // a field is always level and dry
+  field.assign(N, 0); for (auto& s : sites) if (s.kind != OLDTOWN) for (int y = 0; y < s.h(); y++) for (int x = 0; x < s.w(); x++) if (in(s.x + x, s.y + y)) field[(s.y + y) * W + s.x + x] = 1;
   high.assign(N, 0); for (int i = 0; i < N; i++) if (ground[i] == MOUNT) high[i] = 9; for (int d = 1; d < 6; d++) for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) { int i = y * W + x; if (high[i] == 9) for (int j : {i - 1, i + 1, i - W, i + W}) if (high[j] == d - 1) { high[i] = d; break; } }
   // how far out to sea each tile lies, up to 9
   deep.assign(N, 0); std::vector<int> q, z; for (int i = 0; i < N; i++) if (ground[i] != SEA) q.push_back(i);

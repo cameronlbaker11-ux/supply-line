@@ -11,7 +11,7 @@ enum Ground : u8 { PLAIN, FOREST, MOUNT, SNOW, WATER, FORD, SEA };
 enum Biome : u8 { MEADOW, DESERT, JUNGLE, MARSH, HILLS, COLD, BIOMES };
 enum Lies { OIL = 1, ORE, NITRE, RARE, OLDTOWN };
 constexpr int T = 16, NATIONS = 10, NOBODY = 0; // nations are 1 to 10; 0 is nobody, 11 the ice
-struct Site { int kind, x, y, nation; };
+struct Site { int kind, x, y, nation; int w() const { return kind == OIL ? 3 : 5; } int h() const { return kind == OIL ? 3 : 4; } }; // the ground a well or a mine takes
 inline float hash3(int x, int y, int s) { u32 h = u32(x) * 374761393u ^ u32(y) * 668265263u ^ u32(s) * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return float(h ^ (h >> 16)) / 4294967296.f; }
 struct World {
   int W = 0, H = 0, N = 0; std::vector<u8> ground, nation, bio, deep, high, field; /* high: tiles in from the foot of the mountain; field: something lies here */ std::vector<int> isle, isleSize; std::vector<u8> open; std::vector<Site> start, sites;
