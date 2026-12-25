@@ -28,26 +28,83 @@ def tidy(s): # drops specks that hang loose
                 if len(me)>len(best): best=me
     keep=set(best); return [[s[y][x] if (x,y) in keep else 0 for x in range(w)] for y in range(h)]
 def disc(p,cx,cy,rx,ry): return [[p[y][x] if ((x-cx)/rx)**2+((y-cy)/ry)**2<=1 else 0 for x in range(int(cx-rx),int(cx+rx)+1)] for y in range(int(cy-ry),min(len(p),int(cy+ry)+1))]
-def mine(k):
-    p=pic('pit.%d'%k); used={c for row in p for c in row if c and rgb(c)[3]==255}
-    dirt=[near(hx(c),used) for c in DIRT]; dark=near(hx('#33291d'),used); ore=[near(hx(c),used) for c in ORE[k]]
-    w,h=86,87; g=[[0]*w for _ in range(h)]; CX,CY=44,60; R=[(36,22),(27,15.5),(17,9)]; S=5; rnd=random.Random(k+3); n=[[rnd.random() for _ in range(w)] for _ in range(h)]
-    wob=lambda a:1+.035*math.sin(a*3+k)+.025*math.sin(a*5+1)
-    def ins(x,y,i,dy): X,Y=(x-CX)/R[i][0],(y-CY-dy)/R[i][1]; return math.hypot(X,Y)<wob(math.atan2(Y,X))
+def mine(k): # a yard with a clean edge, a stepped pit cut in stone, and ore in a few big lumps; the shed, the tower and the cart are the ones of the big mine
+    p=pic('pit.%d'%k); plain=[i for i in range(1,C) if rgb(i)[3]==255 and all(bytes(cols[(i*N+t)*4:(i*N+t)*4+4])==bytes(cols[(i*N+4)*4:(i*N+4)*4+4]) for t in range(N))]
+    q=lambda s: near(hx(s),plain); ink=q('#1a1c1f'); yard,yardL,yardD=q('#7d6a49'),q('#917d58'),q('#5f5038'); lip,lipD=q('#a29c8c'),q('#7c766a'); wall=[q('#5d574e'),q('#4a453e'),q('#38342f')]; step=[q('#8a7450'),q('#6d5b40')]; floor=q('#4c4131'); ore=[q(c) for c in ORE[k]]
+    used={c for row in p for c in row if c and rgb(c)[3]==255}; skip={near(hx(c),used) for c in DIRT}|{near(hx('#33291d'),used)}
+    w,h=88,90; YT=40; g=[[0]*w for _ in range(h)]
+    def put(x,y,c):
+        if 0<=x<w and 0<=y<h: g[y][x]=c
+    def inside(x,y,a,b,c,d,r): # a box with cut corners
+        if not (a<=x<c and b<=y<d): return False
+        e=min(x-a,c-1-x); f=min(y-b,d-1-y); return e+f>=r
     for y in range(h):
         for x in range(w):
-            N2=(n[y][x]-.5)*1.1+(n[y//2][x//2]-.5)*1.1; sh=lambda s:dirt[max(0,min(5,round(s+N2*.8)))]
-            if not ins(x,y,0,0):
-                if math.hypot((x-CX)/(R[0][0]+3),(y-CY)/(R[0][1]+3))+(n[y//2][x//2]-.5)*.06<1: g[y][x]=sh(4.6)
-                continue
-            for i in range(3):
-                if not ins(x,y,i,i*S): break
-                if not ins(x,y,i,(i+1)*S): g[y][x]=dark if not ins(x,y-1,i,i*S) else ore[2] if (x*2+y)%13<3 or (k==1 and (x+y*3)%11<2) else sh(.9-(x%9==0)); break
-                g[y][x]=(ore[int(n[y][x]*3)] if n[y//2][x//2]>.55 else sh(1.6)) if i==2 else sh(3.7-i*.9)
-    skip=set(dirt)|{dark}
-    lay(g,tidy(cut(p,0,6,38,48,skip)),1,5); lay(g,tidy(cut(p,38,0,68,48,skip)),39,0)
-    lay(g,disc(p,30.5,62.5,9,7.6),1,58); lay(g,disc(p,23.5,84.5,9.4,7.2),6,72); lay(g,disc(p,88.5,92.5,11.2,9.8),47,66); lay(g,disc(p,108,94,10.6,8.8),64,69)
-    return g,41,52
+            if inside(x,y,1,YT,87,89,7): put(x,y,q('#3a3226') if not all(inside(x+a,y+b,1,YT,87,89,7) for a,b in ((1,0),(-1,0),(0,1),(0,-1))) else yardD if not inside(x,y+3,1,YT,87,89,7) else yardL if not inside(x,y-2,1,YT,87,89,7) else yard)
+    # the pit: a stone lip, then two steps down, each with an upright face at the back
+    P=[(21,52,75,84,9),(28,57,68,80,8),(35,62,61,77,6)]
+    for n,(a,b,c,d,r) in enumerate(P):
+        for y in range(b,d):
+            for x in range(a,c):
+                if not inside(x,y,a,b,c,d,r): continue
+                edge=not all(inside(x+e,y+f,a,b,c,d,r) for e,f in ((1,0),(-1,0),(0,1),(0,-1)))
+                if n==0 and edge: put(x,y,lip if y<(b+d)/2 else lipD); continue
+                back=not inside(x,y-5,a,b,c,d,r)
+                put(x,y,wall[n] if back else floor if n==2 else step[n])
+                if back and not inside(x,y-(2 if n==0 else 1),a,b,c,d,r): put(x,y,ink)
+                elif back and (x+n*4)%9==0: put(x,y,wall[min(2,n+1)])
+    for a,b,c in ((40,69,5),(48,72,6),(44,60,4),(33,64,3),(60,62,4),(31,56,4),(56,55,5)): # the seam shows in the floor and the faces
+        for x in range(a,a+c): put(x,b,ore[1]); put(x,b+1,ore[0]); 
+        for x in range(a+1,a+c): put(x,b+2,ore[2])
+    def lump(cx,cy,r): # one big stone of ore
+        for y in range(-r,r+1):
+            for x in range(-r-1,r+2):
+                d=abs(x)*.9+abs(y)
+                if d<=r*1.35 and abs(y)<=r-0 and abs(x)<=r+1: 
+                    rim=not all(abs(x+e)*.9+abs(y+f)<=r*1.35 and abs(y+f)<=r and abs(x+e)<=r+1 for e,f in ((1,0),(-1,0),(0,1),(0,-1)))
+                    put(cx+x,cy+y,ink if rim else ore[1] if y<0 and x<r//2 else ore[2] if y>=r-2 or x>r-2 else ore[0])
+    def dark(x0,y0,x1,y1):
+        for y in range(y0,y1):
+            for x in range(x0,x1):
+                if 0<=y<h and 0<=x<w and g[y][x]==yard: g[y][x]=yardD
+    dark(3,46,46,50); dark(44,46,74,50)
+    # the winding house and the tower over the shaft: outlined, brick on a stone foot, the roof in the nation's colour, like the factory and the houses
+    nat={'n':13,'m':5,'k':9,'L':145}; br,brL,brD=q('#7d4536'),q('#945645'),q('#5e3329'); st,stL,stD=q('#8c867a'),q('#aaa496'),q('#66625a'); gl,glL=q('#2c3e4a'),q('#5d7f8c'); wd,wdL,wdD=q('#8a6238'),q('#a87c4a'),q('#5c3f24'); sl,slL,slD=q('#5c666e'),q('#8b959b'),q('#3b434a')
+    def box(x0,y0,x1,y1,c):
+        for y in range(y0,y1):
+            for x in range(x0,x1): put(x,y,c)
+    def framed(x0,y0,x1,y1,c): box(x0,y0,x1,y1,ink); box(x0+1,y0+1,x1-1,y1-1,c)
+    dark(5,47,48,51); dark(48,47,82,51)
+    framed(31,3,39,24,br); box(32,4,34,23,brL); box(37,4,38,23,brD); framed(30,2,40,7,st); box(31,3,39,4,stL)            # the chimney
+    framed(5,29,43,49,br); box(6,30,8,48,brL); box(6,44,42,48,st); box(6,44,42,45,stL); box(6,47,42,48,stD); box(6,30,42,32,brD)     # walls
+    for x in (9,31): framed(x,33,x+9,42,gl); box(x+1,34,x+4,37,glL); box(x+4,34,x+5,41,ink); box(x-1,42,x+10,43,stL)
+    framed(20,33,29,48,wdD); box(21,34,28,35,stL); box(24,35,25,47,ink); box(21,35,22,47,wd)
+    framed(3,13,45,31,nat['n']); box(4,14,44,15,nat['L']); box(4,27,44,30,nat['k'])                                         # roof
+    for x in range(8,44,6): box(x,16,x+1,29,nat['m'])
+    box(4,29,44,30,stL); box(31,13,39,17,br); box(31,13,32,17,ink); box(38,13,39,17,ink); box(32,13,34,16,brL); box(31,17,39,18,nat['m'])
+    def beam(xa,ya,xb,yb): # a square timber, three wide between two dark lines
+        n=max(abs(xb-xa),abs(yb-ya))
+        L=[(round(xa+(xb-xa)*i/n),round(ya+(yb-ya)*i/n)) for i in range(n+1)]
+        for x,y in L: box(x-2,y,x+3,y+1,ink)
+        for x,y in L: put(x-1,y,wdL); put(x,y,wd); put(x+1,y,wdD)
+    framed(53,34,77,49,br); box(54,35,56,48,brL); box(54,45,76,48,st); box(54,45,76,46,stL); framed(60,37,70,48,ink); box(61,38,69,39,stD); framed(51,29,79,37,nat['n']); box(52,30,78,31,nat['L']); box(52,34,78,36,nat['k'])   # the house over the shaft
+    beam(59,12,53,48); beam(71,12,77,48); box(65,10,66,30,slL)
+    for y in (18,27): box(56,y-1,75,y+3,ink); box(57,y,74,y+1,wdL); box(57,y+1,74,y+2,wd)
+    box(55,10,76,15,ink); box(56,11,75,12,wdL); box(56,12,75,14,wd)                                                       # the head, and the wheel on it
+    for y in range(-8,9):
+        for x in range(-8,9):
+            d=math.hypot(x,y)
+            if d<8.4: put(65+x,6+y+2,ink if d>7.3 or 4.2<d<5.2 else sl if d>=5.2 and y>0 else slL if d>=5.2 else stL if x==0 or y==0 else 0 if d>1.6 else ink)
+    for y in range(-4,5):
+        for x in range(-4,5):
+            if 1.6<math.hypot(x,y)<=4.2 and x and y: put(65+x,8+y,slD)
+    for x,y,r in ((76,66,5),(82,71,4),(72,74,6),(81,79,5),(64,81,4)): lump(x,y,r)
+    dark(3,71,20,74); lay(g,disc(p,30.5,62.5,9,7.6),4,60)
+    for y in (77,81): 
+        for x in range(4,24): put(x,y,wall[1])
+    for x in range(5,24,4):
+        for y in range(76,83): put(x,y,yardD if y not in (77,81) else wall[1])
+    return g,43,54
 def well(name):
     p=pic(name); g=[r[:] for r in cut(p,0,0,43,97,set())]
     for y in range(36,len(g)):                                     # without the tank

@@ -1,7 +1,7 @@
 #include "game_city.hpp"
 #include <queue>
 void layCity(City& c, const std::vector<const Bld*>& H, int id, int era) {
-  c.tiles.clear(); c.props.clear(); c.walk.clear(); c.era = era; const int n = H.size(); Streets S = layStreets(H); laneTo(S, H[0]->town); const int x0 = S.x0, y0 = S.y0, x1 = S.x1, y1 = S.y1, w = S.w, h = S.h, cx = S.cx, cy = S.cy, R = S.R; const auto &near = S.near, &wall = S.wall; std::vector<u8> ave = S.way; std::vector<u8> kind(w * h, 0);
+  c.tiles.clear(); c.props.clear(); c.walk.clear(); c.era = era; const int n = H.size(); Streets S = layStreets(H, sim.endsOf(H[0]->town)); laneTo(S, H[0]->town); const int x0 = S.x0, y0 = S.y0, x1 = S.x1, y1 = S.y1, w = S.w, h = S.h, cx = S.cx, cy = S.cy, R = S.R; const auto &near = S.near, &wall = S.wall; std::vector<u8> ave = S.way; std::vector<u8> kind(w * h, 0);
   auto at = [&](int x, int y) { return (y - y0) * w + x - x0; }; auto in = [&](int x, int y) { return x >= x0 && y >= y0 && x < x1 && y < y1; }; auto open = [&](int x, int y) { return in(x, y) && !wall[at(x, y)]; }; auto inside = [&](int x, int y) { return S.inside(x, y); };
   // the rest: pavement by the houses and along the streets, lawns between, and an uneven edge
   const u8 stone = era >= 2 ? 3 : 2; auto beside = [&](int x, int y) { for (int b = -1; b < 2; b++) for (int a = -1; a < 2; a++) if (in(x + a, y + b) && ave[at(x + a, y + b)]) return true; return false; };
