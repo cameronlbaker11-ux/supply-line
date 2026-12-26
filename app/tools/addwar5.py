@@ -68,31 +68,45 @@ def aid():
     box(g,35,18,46,29,'#'); box(g,36,19,45,28,'v'); box(g,39,20,42,27,'X'); box(g,37,22,44,25,'X')
     box(g,33,31,47,44,'#'); box(g,34,32,46,43,'d'); box(g,40,32,41,43,'#'); box(g,35,33,39,37,'g'); box(g,42,33,46,37,'g'); box(g,30,43,50,46,'#'); box(g,31,43,49,45,'e'); box(g,31,44,49,45,'C')
     # two field tents like those at the barracks, sandbags, and a stretcher
-    take(g,'barracks',34,40,62,57,1,48); take(g,'barracks',34,40,48,57,29,49); take(g,'barracks',20,47,34,58,63,52)
+    take(g,'barracks',34,41,62,57,1,49); take(g,'barracks',34,41,48,57,29,50); take(g,'barracks',20,47,34,58,63,52)
     box(g,49,53,62,59,'#'); box(g,50,54,61,58,'D'); box(g,51,55,60,57,'v'); box(g,51,55,53,57,'e'); box(g,48,54,49,55,'d'); box(g,48,57,49,58,'d'); box(g,62,54,63,55,'d'); box(g,62,57,63,58,'d')
     return g
-def mast():
-    w,h=46,104; g=grid(w,h); X=23
-    def ln(x0,y0,x1,y1,c):
-        n=max(abs(x1-x0),abs(y1-y0))
-        for i in range(n+1):
-            x,y=round(x0+(x1-x0)*i/n),round(y0+(y1-y0)*i/n)
-            if g[y][x]=='.': g[y][x]=c
-    for y in range(6,82):                              # the lattice, wider towards its foot
-        a=2+(y-6)//18; g[y][X-a-1]=g[y][X+a+1]='#'; g[y][X-a]=g[y][X+a]='t' if y%9 else 'x'
-        p=(y-6)%8; q=round(-a+1+(2*a-2)*p/7)
-        if 0<=p<8: g[y][X+q]='T'; g[y][X-q]='U'
-        if p==0:
-            for x in range(X-a+1,X+a): g[y][x]='T'
-    box(g,X-1,0,X+2,6,'#'); g[1][X]=g[2][X]='o'; box(g,X,3,X+1,6,'t')
-    for y,s in ((14,7),(24,9)): box(g,X-s,y-1,X+s+1,y+2,'#'); box(g,X-s+1,y,X+s,y+1,'e')
-    ln(X-4,36,2,96,'U'); ln(X+4,36,43,96,'U')
+def mast():                                            # a squat steel mast on its own footing, beside a low brick hut with the radio room
+    w,h=78,88; g=grid(w,h); M=grid(w,h); cx=54
+    for y in range(62,74):                             # shadows to the right
+        for x in range(63,76-(y<64)*2-(y>71)*3): g[y][x]='!'
+    def leg(y): return 2+(y-10)*7//62
+    for y in range(8,74):                              # four legs, the back pair darker, with cross braces between
+        a=leg(y)
+        for x in (cx-a,cx-a+1): M[y][x]='T' if x==cx-a else 'u'
+        for x in (cx+a-1,cx+a): M[y][x]='u'
+    for y0,y1 in ((22,36),(36,53),(53,73)):
+        a,b_=leg(y0),leg(y1); n=y1-y0
+        for k in range(n+1):
+            f=k/n; l=round(cx-a+(b_+a)*f); r_=round(cx+a-(b_+a)*f)
+            for x in (l,r_): M[y0+k][x]='u'
+        box(M,cx-a,y0,cx+a+1,y0+2,'T')
+    for x0,y,x1 in ((cx-9,12,cx+10),(cx-6,19,cx+7)): box(M,x0,y,x1,y+2,'T'); box(M,x0,y+1,x1,y+2,'u'); [box(M,x,y-2,x+2,y+3,'u') for x in (x0,x1-2)]
+    box(M,cx,1,cx+1,9,'T')
+    for y in range(h):
+        for x in range(w):
+            if M[y][x]!='.': continue
+            if any(0<=y+b<h and 0<=x+a<w and M[y+b][x+a]!='.' for a,b in ((1,0),(-1,0),(0,1),(0,-1))): g[y][x]='#'
+    for y in range(h):
+        for x in range(w):
+            if M[y][x]!='.': g[y][x]=M[y][x]
+    box(g,cx-13,71,cx+14,79,'#'); box(g,cx-12,72,cx+13,78,'c'); box(g,cx-12,72,cx+13,74,'e'); box(g,cx-12,77,cx+13,78,'C')
     # the hut
-    box(g,6,70,40,101,'#'); roof(g,4,68,42,84); box(g,7,84,39,85,'k')
-    for y in range(85,100):
-        for x in range(7,39): g[y][x]='C' if y%5==4 or (x+(y//5%2)*4)%8==0 else 'c'
-    box(g,9,86,20,94,'#'); box(g,10,87,19,93,'g'); box(g,10,87,19,89,'G'); box(g,14,87,15,93,'#'); box(g,9,94,20,95,'e'); box(g,27,86,35,100,'#'); box(g,28,87,34,100,'d'); box(g,29,88,33,92,'g')
-    box(g,33,61,40,69,'#'); box(g,34,62,39,68,'c'); box(g,35,63,38,67,'C'); g[65][36]='#'     # a dish on the roof
+    box(g,31,44,37,55,'#'); box(g,32,45,36,54,'U'); box(g,32,45,36,47,'u')
+    roof(g,1,50,41,65); wall(g,3,65,39,79); box(g,4,75,38,78,'c'); box(g,4,77,38,78,'C')
+    for x in range(8,38,8): box(g,x,75,x+1,78,'C')
+    pane(g,7,66); pane(g,28,66)
+    box(g,15,58,27,61,'#'); box(g,16,59,26,60,'m'); box(g,16,61,26,79,'#'); box(g,17,61,25,79,'c'); box(g,18,65,24,79,'#'); box(g,19,66,23,78,'d'); box(g,19,67,23,70,'g')
+    for a,b_ in ((0,46),(1,44),(2,43),(3,43),(4,44),(5,46)): box(g,8+a*2,b_,10+a*2,50,'t' if a<3 else 'u')     # a dish on the roof, turned to the sky
+    for a,b_ in ((0,46),(1,44),(2,43),(3,43),(4,44),(5,46)): box(g,8+a*2,b_-1,10+a*2,b_,'#')
+    box(g,7,46,8,50,'#'); box(g,20,46,21,50,'#'); box(g,8,49,20,50,'#'); box(g,13,46,15,48,'#'); box(g,12,50,16,53,'#')
+    # by the door: a cable drum, a box and sandbags
+    box(g,28,80,37,87,'#'); box(g,29,81,36,86,'D'); box(g,29,83,36,84,'d'); box(g,32,81,33,86,'d'); take(g,'barracks',20,47,34,58,1,78)
     return g
 def solid(V):
     pts={}
@@ -126,18 +140,18 @@ def iconAid():
                 if y>=10 and ((14<=x<18 and 4<=z<14) or (11<=x<21 and 7<=z<11)): k='XXX'
                 V[(x,y,z)]=k
     return solid(V)
-def iconMast():
-    V={}; b(V,0,0,0,24,18,2,'zsS'); b(V,3,8,2,21,16,10,lambda x,y,z:'Lnm' if z>8 else 'hhh' if y==15 and 12<x<17 else 'gGg' if y==15 and 5<x<10 and 4<z<8 else 'ecC')
-    for z in range(2,32):
-        a=max(1,4-z//8)
-        for x,y in ((11-a,4),(11+a,4)): V[(x,y,z)]='ttT'
-        if z%5==0: b(V,11-a,4,z,12+a,5,z+1,'eeT')
-    b(V,6,4,24,17,5,26,'eeT'); b(V,10,4,32,13,5,35,'ooo'); return solid(V)
+def iconMast():                                        # the hut, and the mast beside it
+    V={}; b(V,0,2,0,26,17,2,'zsS'); b(V,1,6,2,14,15,8,lambda x,y,z:'Lnm' if z>6 else 'hhh' if y==14 and 6<x<10 else 'qrR'); b(V,17,6,2,25,14,4,'ecC')
+    for z in range(4,23):
+        a=max(1,3-(z-4)//6)
+        for x in (21-a,21+a): V[(x,9,z)]='ttT'; V[(x,10,z)]='ttT'
+        if z%5==3: b(V,21-a,9,z,22+a,11,z+1,'eeT')
+    b(V,17,9,20,26,11,21,'eeT'); b(V,21,9,23,22,11,25,'ooo'); return solid(V)
 if __name__=='__main__':
     base={}
     for k,c in P.items(): base[k]=C+len(base); cols+=bytes((*c,255) if len(c)==3 else c)*N
     base.update(NAT); add=bytearray(); y0=H; out=[]; I,J=iconAid(),iconMast()
-    for name,g,ox,oy in (('aid.house',aid(),40,36),('mast.tower',mast(),23,84),('icon.aid',I,len(I[0])//2,len(I)//2),('icon.mast',J,len(J[0])//2,len(J)//2)):
+    for name,g,ox,oy in (('aid.house',aid(),40,36),('mast.tower',mast(),35,68),('icon.aid',I,len(I[0])//2,len(I)//2),('icon.mast',J,len(J[0])//2,len(J)//2)):
         h=len(g)+2; part=bytearray(h*W*2)
         for y,row in enumerate(g):
             for x,c in enumerate(row):

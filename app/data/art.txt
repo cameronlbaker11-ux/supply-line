@@ -4310,6 +4310,6 @@ bubble.7 1 4142 15 15 7 15
 bubble.8 1 4159 15 15 7 15
 bubble.9 1 4176 15 15 7 15
 aid.house 1 4193 100 66 40 36
-mast.tower 1 4261 46 104 23 84
-icon.aid 1 4367 36 29 18 14
-icon.mast 1 4398 30 43 15 21
+mast.tower 1 4261 78 88 35 68
+icon.aid 1 4351 36 29 18 14
+icon.mast 1 4382 31 29 15 14
