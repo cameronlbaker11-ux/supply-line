@@ -29,6 +29,7 @@ Front* Sim::frontOf(int team, int army) { if (army) for (auto& f : fronts) if (f
 Guard* Sim::guardOf(int id) { for (auto& g : guards) if (g.unit == id) return &g; return nullptr; }
 float Sim::pace(int id) const { for (auto& g : guards) if (g.ward == id && g.late) return .5f; return 1; } // it waits for an escort that has fallen back
 void Sim::release(const std::vector<Unit*>& P) { // other orders: no longer escorts, and a line is given up once half of its regiment is sent off
+  if (pushMen.size()) for (auto* q : P) pushMen.erase(std::remove_if(pushMen.begin(), pushMen.end(), [&](PushMan& m) { return m.unit == q->id && (q->slot = q->slot == ASSAULT ? 0 : q->slot, true); }), pushMen.end());
   if (guards.size()) for (auto* q : P) guards.erase(std::remove_if(guards.begin(), guards.end(), [&](Guard& g) { return g.unit == q->id; }), guards.end());
   fronts.erase(std::remove_if(fronts.begin(), fronts.end(), [&](Front& f) { int n = 0, all = 0; for (auto& q : u) if (!q.gone && q.team == f.team && q.army == f.army && holdsLine(q.type)) all++; for (auto* q : P) if (q->team == f.team && q->army == f.army && holdsLine(q->type)) n++; return n && n * 2 >= all; }), fronts.end());
 }
