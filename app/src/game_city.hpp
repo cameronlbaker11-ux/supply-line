@@ -3,12 +3,16 @@
 #pragma once
 #include "sim.hpp"
 #include <functional>
+#include <unordered_map>
 bool hallOf(const Bld&);
 enum Deco : u8 { D_TREE, D_LAMP, D_BENCH, D_STALL, D_CART, D_FLOWERS, D_STATUE, D_FOUNTAIN, D_FILL, DECOS }; // D_FILL: a building two tiles by two that fills a block; look is which of its era, from low to high
 struct Prop { float x, y; u8 kind, look; int tile; };
 struct Walker { int at, to; float k, side, wait; u8 look; bool left; };
-struct City { u32 sig = 0; int era = 0; std::vector<std::pair<int, u8>> tiles; std::vector<Prop> props; std::vector<int> walk; std::vector<Walker> folk; };
+struct Porter { int at, to; float k; bool left; }; // brings what the town makes to its loading depot
+struct Made { float x, y; int what; };
+struct City { u32 sig = 0; int era = 0; std::vector<std::pair<int, u8>> tiles; std::vector<Prop> props; std::vector<int> walk; std::vector<Walker> folk; std::vector<Porter> porters; std::unordered_map<int, u16> way; int door = -1; float made = 0, next = 0, rate = 0, food = 0, pop = 1; int last = 0; };
 constexpr u8 LAWN = 5, SPUR = 8 /* a dirt road over the pavement */, AVENUE = 16, BLOCK = 128; constexpr int FILLS = 7; constexpr u8 FILLH[4][FILLS] = {{30, 31, 33, 40, 41, 48, 50}, {31, 33, 43, 47, 56, 65, 75}, {31, 43, 50, 63, 74, 83, 96}, {33, 44, 59, 72, 87, 99, 118}}; // how high each stands on the screen; // on top of the kinds of ground in ground.hpp
+void carry(City& c, int town, const std::vector<u8>& tile, float dt, std::vector<Pt>& came, std::vector<Made>& out); // out: a building that has just made something, and what (9 is rations); came: where somebody has just brought goods in, and how much is in Pt's place in made
 void layCity(City& c, const std::vector<const Bld*>& H, int id, int era);
 struct Danger { float x, y, t; }; // where something blew up, and when
 void walkCity(City& c, const std::vector<u8>& tile, float dt, const std::vector<Danger>& D);
