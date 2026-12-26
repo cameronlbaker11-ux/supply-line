@@ -15,7 +15,8 @@ const WInfo WEAPON[WTYPES] = {
   {"Torpedoes", 200, 8, 230, 0, 0, 0, 1, .4f, 0, EXPLO, 1},
   {"Flak", 260, .4f, 9, 0, .5f, .15f, .05f, .05f, 1, NOMAT, 0},
   {"Bombs", 40, .3f, 130, 52, 1, 1, 1.1f, 1.5f, 0, EXPLO, 2},
-  {"Long rifle", 250, 3.6f, 36, 0, 1, .08f, .01f, .04f, 0, NOMAT, 0}};
+  {"Long rifle", 250, 3.6f, 36, 0, 1, .08f, .01f, .04f, 0, NOMAT, 0},
+  {"Ship missiles", 520, 9, 105, 40, .6f, 1, 1, 1, 0, NOMAT, 0}};
 const char* RANK[6] = {"", "Lieutenant", "Captain", "Major", "Colonel", "General"}; const float RANK_AT[6] = {0, 0, 500, 1500, 3500, 7000}; const char* RANK_GIVES[6] = {"", "", "hits 12% harder", "takes 12% less damage", "moves 12% faster and uses fewer supplies", "heals between fights"};
 // name, text, move, {cost}, population, seconds, hp, men, speed, sight, {weapons}, hold, seats, tech, fuel a tile, turn
 const UInfo UNIT[UTYPES] = {
@@ -50,7 +51,8 @@ const UInfo UNIT[UTYPES] = {
   {"Demolition team", "Blows up buildings, roads and track with charges. Click what should go.", FOOT, {70, 0, 0, 25}, 3, 28, 95, 3, 27, 8, {RIFLE}, 0, 0, T_EXPLO, 0, 9},
   {"Support squad", "Medics. Squads close by heal, shoot 10% better and use fewer supplies.", FOOT, {60}, 3, 24, 85, 3, 28, 8, {RIFLE}, 0, 0, T_BARRACKS, 0, 9},
   {"Snipers", "Two men with long rifles. Far reach against troops, and hard to spot.", FOOT, {75, 0, 10}, 2, 30, 55, 2, 28, 15, {SNIPE}, 0, 0, T_BARRACKS, 0, 9},
-  {"Commander", "Leads a regiment and learns as it fights. Cannot fall while any of it stands.", FOOT, {}, 0, 0, 120, 1, 36, 10, {RIFLE}, 0, 0, T_NONE, 0, 9}};
+  {"Commander", "Leads a regiment and learns as it fights. Very tough, but can fall, and cannot take a town alone.", FOOT, {}, 0, 0, 900, 1, 36, 10, {RIFLE}, 0, 0, T_NONE, 0, 9},
+  {"Missile cruiser", "Light cannons, flak and guided missiles that outrange every ship but a battleship. Can also fire four missiles far inland.", SAIL, {230, 45, 100, 30, 25}, 8, 85, 880, 1, 82, 16, {CANNON, SEEKER, FLAK}, 0, 0, T_ROCKETS, .06f, .8f}};
 // name, text, w, h, {cost}, hp, seconds to build, stores {basic, fuel, refined, explosive, smart}, tech, slots
 const RInfo ROLE[ROLES] = {{"Homes", "homes", "People and resources", 0, 0}, {"Market", "markets", "More resources", .15f, 0}, {"Workshops", "workshops", "More resources", .1f, 0}, {"Clinic", "clinics", "More people", 0, .04f}, {"Flats", "blocks of flats", "More people", 0, .03f}, {"Church", "churches", "A few more people", 0, .015f}, {"Offices", "offices", "A lot more resources", .2f, 0}, {"Park", "parks", "A few more people", 0, .015f}};
 const BInfo BUILD[BTYPES] = {
@@ -94,8 +96,8 @@ const TInfo TECH[TECHS] = {
   {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub, mass depot and fuel silo", 0, 1, 160, {T_RAIL}},
   {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"City planning", "Markets and other city buildings give twice as much", 1, 1, 130, {T_BARRACKS}},
   {"Field works", "Forward bases, trenches, bunkers, field engineers", 2, 0, 40, {}}, {"Artillery", "Field guns and heavies", 2, 1, 80, {T_WORKS}}, {"Armour", "Light tanks and troop carriers", 1, 2, 110, {T_REFINED}}, {"Tanks", "Heavier tanks", 1, 3, 150, {T_ARMOUR}}, {"Mines", "Land mines and sea mines", 2, 2, 60, {T_WORKS}},
-  {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},
+  {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries and missile cruisers", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},
   {"Flight", "Airfields, fighters, cargo planes and scouts", 4, 0, 80, {}}, {"Bombers", "Bombers", 4, 1, 120, {T_AIR, T_EXPLO}}, {"Airbases", "Eight planes in one place", 4, 2, 190, {T_BOMBER}}, {"Helicopters", "Helicopters and helipads", 4, 3, 210, {T_ERA2, T_BOMBER}}, {"Drones", "Drone hub", 4, 4, 320, {T_ERA3, T_SMART}},
   {"Seafaring", "Harbours, cargo ships, transports and gunboats", 5, 0, 60, {}}, {"Ports", "Six ships at once", 5, 1, 140, {T_SEA}}, {"Destroyers", "Destroyers", 5, 2, 130, {T_SEA, T_REFINED}}, {"Submarines", "Submarines", 5, 3, 160, {T_DESTROYER}}, {"Battleships", "Battleships", 5, 4, 300, {T_SUB}}, {"Carriers", "Aircraft carriers", 5, 5, 360, {T_BATTLE, T_AIRBASE}},
   {"Refining", "Mines, and refined goods from ore", 0, 2, 70, {}}, {"Explosives", "Explosive from nitre", 0, 3, 90, {T_REFINED}}, {"Electronics", "Smart goods from rare earth", 0, 4, 140, {T_EXPLO}},
-  {"Late war", "Better everything: 1944", 6, 0, 260, {T_REFINED}}, {"Cold War", "Better everything: 1970", 6, 1, 520, {T_ERA2}}, {"Modern", "Better everything: today", 6, 2, 900, {T_ERA3}}};
+  {"Late war", "Weapons hit 30% harder and cost 40% more: 1944", 6, 0, 260, {T_REFINED}}, {"Cold War", "Weapons hit 30% harder and cost 40% more: 1970", 6, 1, 520, {T_ERA2}}, {"Modern", "Weapons hit 30% harder and cost 40% more: today", 6, 2, 900, {T_ERA3}}};
