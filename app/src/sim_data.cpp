@@ -41,7 +41,7 @@ const UInfo UNIT[UTYPES] = {
   {"Battleship", "Heavy cannon that reach far inland.", SAIL, {340, 60, 200, 60}, 12, 130, 1700, 1, 54, 14, {BIGGUN, CANNON, MG, FLAK}, 0, 0, T_BATTLE, .1f, .42f},
   {"Aircraft carrier", "Carries three planes, and refuels and repairs them from its own fuel.", SAIL, {300, 80, 260, 0, 40}, 12, 150, 1300, 1, 56, 14, {FLAK, MG}, 400, 3, T_FLATTOP, .1f, .4f},
   {"Fighter", "Takes off by itself against planes and troops near its field.", FLY, {60, 10, 20}, 1, 26, 70, 1, 165, 14, {MG}, 0, 0, T_AIR, .012f, 2.6f},
-  {"Bomber", "Bombs a place you choose. Each raid takes explosive.", FLY, {90, 15, 40}, 3, 40, 170, 1, 92, 12, {BOMB}, 0, 0, T_BOMBER, .03f, 1.15f},
+  {"Bomber", "Bombs a building, a place or troops, and goes after groups of enemy squads near its field. Uses more supplies than a fighter and explosive too, but hits far harder.", FLY, {90, 15, 40}, 3, 40, 170, 1, 92, 12, {BOMB}, 0, 0, T_BOMBER, .03f, 1.15f},
   {"Cargo plane", "Flies goods between airfields. Drops supply caches in the field, or squads and a light tank by parachute.", FLY, {70, 10, 20}, 2, 32, 130, 1, 100, 11, {}, 180, 3, T_AIR, .02f, 1.3f},
   {"Scout plane", "Flies very far to see what the enemy has. One light gun.", FLY, {45, 8, 10}, 1, 20, 50, 1, 140, 22, {RIFLE}, 0, 0, T_AIR, .004f, 2.2f},
   {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 30, 0, 10}, 1, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
