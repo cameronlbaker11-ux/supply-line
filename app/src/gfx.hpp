@@ -23,5 +23,5 @@ void label(std::string_view s, float x, float y, Col c, int align = 1); // text 
 int uw(); int uh(); void rect(float x, float y, float w, float h, Col c); int text(std::string_view s, float x, float y, Col c, int align = 0, int scale = 1); int width(std::string_view s); void icon(const Pic& p, float x, float y, int team, float scale = 1, float alpha = 1); void uline(float x, float y, float X, float Y, float wide, Col c); void clip(float x, float y, float w, float h); void unclip(); void smallMap(float x, float y, float w, float h);
 // the ground
 extern std::function<void(int x, int y, int side, Laid* out)> laid; void touch(int tile); void touchAll(); void owners(const u8* own); extern u32 wars[12]; /* a bit for each nation this one is at war with: that border is a front */ void fog(const u8* seen); bool settled(); bool closeUp(); // settled: every square in view has been painted
-int count(); Col teamCol(int t); Col teamLite(int t); // teamLite is the colour of its borders
+int count(); extern int wear[12]; /* in a world war a nation shows its side: [0] on, then whose colours each wears */ Col teamCol(int t); Col teamLite(int t); // teamLite is the colour of its borders
 }
