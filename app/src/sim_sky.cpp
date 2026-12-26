@@ -15,5 +15,5 @@ bool Sim::forecast(float x, float y, int* kind, float* starts, float* ends) cons
   *kind = CLEAR; for (float w = 0; w <= AHEAD + 200; w += 5) { const int k = skyAt(x, y, t + w); if (!*kind) { if (k) { *kind = k; *starts = w; *ends = w; } } else if (!k) { *ends = w; return true; } else { *ends = w; if (k == STORM && *kind != STORM && *starts > 0 && w - *starts < 15) *kind = STORM; } } return *kind != CLEAR;
 }
 float Sim::slowed(const Unit& q, bool onRoad, bool paved) const { // how fast it still goes
-  const Move m = UNIT[q.type].move; if (skies.empty() || m == RAILS || m == FLY) return 1; const int k = skyAt(q.x, q.y, t); if (!k) return 1; if (m == SAIL) return k == STORM ? .68f : 1; if (k == SNOWS) return paved ? .9f : m == FOOT ? .78f : .68f; if (paved) return 1; return m == FOOT ? onRoad ? .95f : .86f : onRoad ? .66f : .58f;
+  const Move m = UNIT[q.type].move; if (skies.empty() || m == RAILS || m == FLY) return 1; const int k = skyAt(q.x, q.y, t); if (!k) return 1; if (afloat(m)) return k == STORM ? .68f : 1; if (k == SNOWS) return paved ? .9f : m == FOOT ? .78f : .68f; if (paved) return 1; return m == FOOT ? onRoad ? .95f : .86f : onRoad ? .66f : .58f;
 }
