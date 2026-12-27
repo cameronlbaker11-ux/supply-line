@@ -13,6 +13,10 @@ void Sim::lines() { // poles reach two tiles, a gas line has to touch
     for (auto& q : b) if (!q.gone && q.built && q.team) for (int y = -r; y < q.h + r; y++) for (int x = -r; x < q.w + r; x++) { if (!world.in(q.tx + x, q.ty + y)) continue; const int i = (q.ty + y) * world.W + q.tx + x; if (!on[i] || !pals(own_[i], q.team)) continue; int& at_ = kind == 4 ? q.wire : q.pipe; if (!at_) at_ = root(on[i]); else P[root(on[i])] = root(at_); } // a building joins the lines that end at it
     for (auto& q : b) { int& at_ = kind == 4 ? q.wire : q.pipe; if (at_) at_ = root(at_); } }
 }
+int Sim::darkWhy(const Bld& q) const { // no electricity here, because: 1 no poles, 2 the line stops at poles not yet put up, or blown up, 3 no plant on it, 4 the plant has nothing to burn
+  if (!q.wire) return 1; bool plant = false; for (auto& e : b) if (!e.gone && e.built && e.type == PLANT && e.wire == q.wire) { plant = true; if (gives(e) > 0) return 0; } if (plant) return 4;
+  std::vector<int> Q; std::vector<u8> seen_(world.N, 0); for (auto& e : b) if (!e.gone && e.built && e.wire == q.wire) /* a line runs on through whatever hangs on it */ for (int y = -2; y < e.h + 2; y++) for (int x = -2; x < e.w + 2; x++) if (world.in(e.tx + x, e.ty + y)) { const int i = (e.ty + y) * world.W + e.tx + x; if (!seen_[i] && wire[i] == BUILT && pals(wireTeam[i], q.team)) { seen_[i] = 1; Q.push_back(i); } }
+  for (size_t k = 0; k < Q.size(); k++) { const int x = Q[k] % world.W, y = Q[k] / world.W; for (int c = -1; c < 2; c++) for (int a = -1; a < 2; a++) if (world.in(x + a, y + c)) { const int e = Q[k] + c * world.W + a; if (seen_[e] || !wire[e] || !pals(wireTeam[e], q.team)) continue; if (wire[e] != BUILT) return 2; seen_[e] = 1; Q.push_back(e); } } return 3; }
 // ---- electricity: what is made is used at once, or not made at all ----
 void Sim::current(float dt) {
   int most = 0; for (auto& q : b) most = max(most, q.wire); static std::vector<float> want, have; want.assign(most + 1, 0); have.assign(most + 1, 0);
