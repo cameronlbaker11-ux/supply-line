@@ -46,7 +46,7 @@ struct Unit {
   Goods load{}; int home = 0, from = 0, to = 0, in = 0; Mat what = NOMAT; int slot = 0; float want = 0; int riders[8] = {}; float ammo = 0; int work = 0; u8 job = 0; Pt goal; float px = 0, py = 0, pd = 0, pa = 0; u8 atom = 0; }; // px, py, pd, pa: where it was a step ago, so that drawing can glide
 struct Bld {
   int id = 0; u8 type = 0, team = 0, lies = 0, era = 0; bool gone = false, built = false, seen = false, linked = false, work = false, once = false, hold = false; short tx = 0, ty = 0; u8 w = 1, h = 1; float x = 0, y = 0, hp = 0, max = 0, prog = 0, cool = 0, aim = 0, taken = 0, fire = 0; u8 taker = 0;
-  Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0; float rested = 0; char name[16] = {}; int wire = 0, pipe = 0; float lit = 0; }; // wire, pipe: the lines it hangs on. lit: how much of the electricity it asks for it gets; for a power plant, how hard it works
+  Goods has{}, cap{}, due{}; int town = 0, net = 0, rail = 0, dock = -1; Pt pier, rally; bool rallied = false; int tgt = 0; Pt goal; bool aimed = false; int tubes = 0; int make = -1; float made = 0; u8 recipe = 0, turn = 0; float rested = 0; char name[16] = {}; int wire = 0, pipe = 0; float lit = 0; }; // wire, pipe: the lines it hangs on. lit: how much of the electricity it asks for it gets; for a power plant, how hard it works
 constexpr u8 WARHEAD = 1, REACTOR = 2; // in Unit::atom: carries a nuclear missile, runs on uranium
 constexpr float NUKE = 20; /* uranium in one weapon */ inline bool nuke(const struct Shell& s); bool reactors(int type); /* ships that can run on uranium */ inline bool atomic(int t) { return t == SILO || hasStrip(t); } /* may be told to use a nuclear weapon: recipe */ float asks(const Bld& q); /* megawatts */ float gives(const Bld& q);
 constexpr int DASH = -7; // in Unit::from: the way a squad is on is a run between two places in a fight
@@ -90,6 +90,7 @@ struct Event { std::string kind, text; float x = 0, y = 0, a = 0; int team = 0, 
 struct Rules { int level = 1; bool creative = false, world = false; u16 humans = 0; int you = 1; u32 seed = 1; }; static_assert(sizeof(Rules) == 16); // humans: one bit for each nation led by a player; it sits where older saves have a gap
 // ---- orders ----
 enum CK : u8 { C_TRAIN, C_UNTRAIN, C_SENTRY, C_ARMY, C_JOIN, C_RALLYB, C_RALLY, C_BOARD, C_SUPPLY, C_TRAINTO, C_SAB, C_GO, C_LAND, C_BACK, C_STOP, C_AIM, C_CEASE, C_PLACE, C_WAY, C_MINES, C_FLY, C_FLYSHIP, C_SUBFIRE, C_STRIKE, C_MOVEB, C_REMOVE, C_RAZE, C_ERASE, C_RECIPE, C_UPGRADE, C_HOLD, C_DECK, C_DIG, C_DISBAND, C_OUT, C_LEARN, C_OFFER, C_WAR, C_UNALLY, C_GIFT, C_ARMOUR, C_PITCH, C_PACK, C_SPAWN, C_LEAVE, C_FRONT, C_FORM, C_ESCORT, C_PUSH, C_PUSHGO, C_PUSHEND, C_BLOW, C_HOUSE, C_TAP, C_FAKE, C_TRADE, C_ATOM, CKINDS };
+constexpr int UP = 0x100; /* with a type of building: turned upright */ bool turnable(int type); BInfo sized(int type); /* its measures as it stands */
 struct Cmd { u8 k = 0, team = 0; int a = 0, b = 0, c = 0, d = 0; float x = 0, y = 0; std::vector<int> ids; }; // level: 0 easy, 1 normal, 2 hard
 struct Sim {
   Rules rules; float t = 0, setup = 900; int nextId = 1; u32 rng = 1; int over = 0; // over: 1 won, 2 lost
@@ -126,9 +127,10 @@ struct Sim {
   void war(int a, int b, const std::string& why); void ally(int a, int b); void think(int team); void research(float dt); std::string learn(int team, int tech); void grudge(int victim, int by, float d, bool secret); std::string offer(int a, int b); std::string jointStrike(int a, int b, int target); void warden(float dt); std::string locked(int team, int tech) const; float strength(int team, float x, float y, float r) const;
 }; inline bool isQuay(const Bld& q) { return hasQuay(q.type) || (q.type == HUB && q.dock >= 0); } // a hub beside water has a port of its own
 // The track of a train depot: its first row, or its first column when it stands upright; and the tiles at both ends where track joins it.
-inline int railLine(const Bld& q) { return q.type == STATIONV ? q.tx + 2 : q.ty + (q.type == HUB ? 7 : 1); }
-inline Pt onRails(const Bld& q, float along) { const float m = railLine(q) * 16 + 8.f; return q.type == STATIONV ? Pt{m, q.y + along} : Pt{q.x + along, m}; } // along: how far from its middle, right or down
-template <class F> void railEnds(const Bld& q, F f) { const int r = railLine(q); for (int e : {0, 1}) for (int d : {0, 1, -1}) if (q.type == STATIONV) f(r + d, e ? q.ty + q.h : q.ty - 1); else f(e ? q.tx + q.w : q.tx - 1, r + d); }
+inline bool upright(const Bld& q) { return q.type == STATIONV || q.turn; } // its track, runway or lanes run up and down
+inline int railLine(const Bld& q) { return q.type == STATIONV ? q.tx + 2 : q.type == HUB && q.turn ? q.tx + 7 : q.ty + (q.type == HUB ? 7 : 1); }
+inline Pt onRails(const Bld& q, float along) { const float m = railLine(q) * 16 + 8.f; return upright(q) ? Pt{m, q.y + along} : Pt{q.x + along, m}; } // along: how far from its middle, right or down
+template <class F> void railEnds(const Bld& q, F f) { const int r = railLine(q); for (int e : {0, 1}) for (int d : {0, 1, -1}) if (upright(q)) f(r + d, e ? q.ty + q.h : q.ty - 1); else f(e ? q.tx + q.w : q.tx - 1, r + d); }
 template <class F> void Sim::near(float x, float y, float r, F f) { const int C = 128, nx = world.W * T / C + 1, ny = world.H * T / C + 1; int a0 = std::max(0, int((x - r) / C)), a1 = std::min(nx - 1, int((x + r) / C)), b0 = std::max(0, int((y - r) / C)), b1 = std::min(ny - 1, int((y + r) / C)); for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) for (int i : cell[b * nx + a]) { Unit& q = u[i]; if (q.gone || q.in) continue; float dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy; if (d <= r * r) f(q, std::sqrt(d)); } }
 inline float dist(float a, float b, float c, float d) { return std::sqrt((a - c) * (a - c) + (b - d) * (b - d)); }
 extern Sim sim;
