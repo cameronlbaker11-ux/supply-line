@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>Supply Line</string>
+	<string>Iron Arteries</string>
 	<key>CFBundleIconFile</key>
 	<string>icon</string>
 	<key>CFBundleIdentifier</key>
 	<string>game.supplyline.mac</string>
 	<key>CFBundleName</key>
-	<string>Supply Line</string>
+	<string>Iron Arteries</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,6 +27,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Supply Line looks for wars that friends have started on the same Wi-Fi.</string>
+	<string>Iron Arteries looks for wars that friends have started on the same Wi-Fi.</string>
 </dict>
 </plist>
