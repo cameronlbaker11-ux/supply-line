@@ -6,7 +6,7 @@
 #include <algorithm>
 using std::max; using std::min;
 bool storesGoods(const Bld&);
-constexpr float NEAR = 260; constexpr u8 HOLD = 60, REST = 150, CORNERED = 135; // how far round a squad looks; seconds of a last stand, and until the next
+constexpr float NEAR = 260; constexpr u8 HOLD = 55, REST = 150, CORNERED = 147; // how far round a squad looks; seconds of a last stand, and until the next
 bool noMorale = false; /* for comparing in the tests */
 static bool feels(const Unit& q) { return !noMorale && isFoot(q.type) && q.type != BUILDER && q.type != SAPPER && q.type != COMMANDO && q.type != COMMANDER; }
 void Sim::shake(Unit& q, float by) {
@@ -17,7 +17,7 @@ void Sim::morale() { // once a second
   for (size_t n = 0; n < u.size(); n++) { Unit& q = u[n]; if (q.gone || q.in || q.alt > 0 || !feels(q)) continue; if (q.spell) q.spell--; const bool fight = q.hot > 0 || q.tgt; if (!fight && !q.dread && q.nerve == STEADY) continue;
     float ours = 0, theirs_ = 0; bool boss = false; near(q.x, q.y, NEAR, [&](Unit& e, float d) { if (e.alt > .3f || !fighter_(e.type) || e.type == BUILDER) return; const float v = e.hp / e.max * (isFoot(e.type) ? 1.f : 2.5f); if (pals(e.team, q.team)) { ours += e.nerve == FLEES ? v * .3f : v; if (e.type == COMMANDER && d < 200) boss = true; } else if (foes(e.team, q.team)) theirs_ += v; });
     const bool land = own[world.at(q.x, q.y)] == q.team;
-    if (q.nerve == STAND) { q.dread = 90; if (q.hot > 0) near(q.x, q.y, 200, [&](Unit& e, float) { if (foes(e.team, q.team)) shake(e, 2.5f); }); /* it tells on those who attack them */ if (!q.spell || theirs_ <= 0) { if (theirs_ <= 0) { q.dread = 0; hearten(q.team, q.x, q.y, NEAR, 40); } q.nerve = STEADY; q.spell = REST; } continue; } // held: everybody near takes heart
+    if (q.nerve == STAND) { q.dread = 90; if (q.hot > 0) near(q.x, q.y, 200, [&](Unit& e, float) { if (foes(e.team, q.team)) shake(e, 1.7f); }); /* it tells on those who attack them */ if (!q.spell || theirs_ <= 0) { if (theirs_ <= 0) { q.dread = 0; hearten(q.team, q.x, q.y, NEAR, 40); } q.nerve = STEADY; q.spell = REST; } continue; } // held: everybody near takes heart
     if (q.hot > 0) { if (theirs_ > ours * 2) shake(q, land ? 1.5f : 4); if (q.sup < 5) shake(q, 4); } else { int less = 5 + 4 * boss + 3 * land; if (theirs_ <= 0) less += 4; q.dread = max(0, q.dread - less); } if (q.hot > 0 && (boss || (q.nerve == FLEES && !q.spell))) q.dread = max(0, q.dread - 2);
     if (q.nerve == FLEES) { if (q.spell || q.dread > 60) continue; q.nerve = STEADY; q.spell = REST / 5; ev("rallied", q.x, q.y, 0, q.team); // it has pulled itself together. Back to where it stood, unless it was given something else to do or too many are waiting there
       for (size_t i = 0; i < back.size(); i++) if (back[i].unit == q.id) { const Pt p{back[i].x, back[i].y}; back.erase(back.begin() + i); if (q.o.k != O_NONE && q.o.k != O_BACK) break; int foe = 0, pal = 1; near(p.x, p.y, NEAR, [&](Unit& e, float) { if (fighter_(e.type) && e.alt <= 0) { foe += foes(e.team, q.team); pal += pals(e.team, q.team); } }); if (foe <= pal * 2 && !teams[q.team].ai) order(q, {O_PATROL, p.x, p.y}); break; } continue; }
