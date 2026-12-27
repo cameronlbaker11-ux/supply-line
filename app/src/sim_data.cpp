@@ -64,7 +64,7 @@ const BInfo BUILD[BTYPES] = {
   {"Refinery", "Turns crude oil into fuel.", 4, 3, {110}, 600, 24, {0, 400}, T_NONE, 0},
   {"Oil well", "Must stand on an oil field.", 3, 3, {60}, 420, 18, {}, T_NONE, 0},
   {"Mine", "Must stand on a field of ore, nitre, rare earth or uranium.", 5, 4, {120}, 700, 32, {}, T_REFINED, 0},
-  {"Fuel silo", "Stores a great deal of fuel. Blows up badly.", 3, 3, {90, 0, 20}, 380, 20, {0, 2000}, T_LOGI, 0},
+  {"Fuel silo", "Stores a great deal of fuel. Blows up badly.", 3, 3, {100}, 380, 20, {0, 2000}, T_NONE, 0},
   {"Train depot", "Where trains load and unload.", 6, 3, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0},
   {"Logistics hub", "Train depot, airfield, great store and defences in one.", 15, 9, {420, 0, 80}, 2800, 60, {3000, 1000, 1000, 1000, 800}, T_LOGI, 4},
   {"Airstrip", "One plane, and somewhere for cargo planes to land.", 9, 2, {60}, 500, 14, {240, 120, 80, 120, 60}, T_AIR, 1},
@@ -83,7 +83,7 @@ const BInfo BUILD[BTYPES] = {
   {"Emplacement", "Sandbags and a machine gun.", 2, 2, {40}, 320, 6, {}, T_WORKS, 0},
   {"Beach bunker", "Concrete, with a cannon and machine guns that cover the shore.", 3, 2, {100, 0, 30}, 1500, 24, {80}, T_WORKS, 0},
   {"Vehicle blockers", "Steel and concrete that stop vehicles, not men.", 1, 1, {4}, 260, 1.5f, {}, T_WORKS, 0},
-  {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_LOGI, 0},
+  {"Mass depot", "A great store of resources. Its slider sets how much to keep back and how much to send out and spend.", 7, 5, {200}, 2200, 36, {6000, 400, 400, 400, 300}, T_NONE, 0},
   {"Supply cache", "Dropped by cargo planes. Troops and vehicles come to it for supplies, and builders nearby use it.", 2, 2, {}, 140, 1, {400, 200}, T_NONE, 0},
   {"Loading depot", "Every town and city has one. It keeps what the town makes, and convoys load here.", 5, 2, {}, 700, 18, {800, 200, 120, 120, 120}, T_NONE, 0},
   {"Parking lot", "Convoys and other vehicles fill up here. Fuel trucks keep it stocked.", 6, 5, {60}, 500, 14, {0, 300}, T_NONE, 0},
@@ -96,7 +96,7 @@ const BInfo BUILD[BTYPES] = {
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
-  {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Hub, mass depot and fuel silo", 0, 1, 160, {T_RAIL}},
+  {"Railways", "Track, train depots and trains", 0, 0, 60, {}}, {"Logistics", "Logistics hubs", 0, 1, 160, {T_RAIL}},
   {"Barracks", "Barracks, support squads, snipers and commandos", 1, 0, 50, {}}, {"City planning", "Markets and other city buildings give twice as much", 1, 1, 130, {T_BARRACKS}},
   {"Field works", "Forward bases, trenches, bunkers, field engineers", 2, 0, 40, {}}, {"Artillery", "Field guns and heavies", 2, 1, 80, {T_WORKS}}, {"Armour", "Light tanks and troop carriers", 1, 2, 110, {T_REFINED}}, {"Tanks", "Heavier tanks", 1, 3, 150, {T_ARMOUR}}, {"Mines", "Land mines and sea mines", 2, 2, 60, {T_WORKS}},
   {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries and missile cruisers", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},

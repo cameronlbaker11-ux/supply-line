@@ -33,7 +33,7 @@ string Sim::goPush(int id) {
   for (auto& e : b) if (!e.gone && e.built && e.team == k && e.type == BIGGUNS && dist(e.x, e.y, p->x, p->y) < 1150) aimAt(e, p->x, p->y, true); if (o && human(o) && !human(k)) say(o, string(nationName(k)) + " has launched an offensive with " + std::to_string(L.size()) + " squads", p->x, p->y, "war"); return "";
 }
 Bld* Sim::nextIn(int team, float x, float y, float r) { Bld* best = nullptr; float bd = r; for (auto& e : b) if (!e.gone && e.team && foes(team, e.team) && e.type != BLOCKER && !ruin(e) && e.type != FARM) { const float d = dist(e.x, e.y, x, y); if (d < bd) { bd = d; best = &e; } } return best; }
-bool canSeize(const Bld& q) { return q.built && ((isBase(q.type) && q.type != FORT && q.type != HUB) || q.type == FUELSILO); } // soldiers can walk in and take it, with part of what it holds
+bool canSeize(const Bld& q) { return q.built && ((isBase(q.type) && q.type != FORT && q.type != HUB) || q.type == FUELSILO); } // soldiers can walk in and take it, with all it holds
 void Sim::sendAt(Unit& q, const Bld& e) { const int z = q.slot; if (isFoot(q.type) && !rear(q.type) && (e.type == HOUSE || e.type == WELL || e.type == MINE || canSeize(e))) { if (dist(q.x, q.y, e.x, e.y + e.h * 8 + 10) > 34 + e.w * 3) order(q, {O_PATROL, e.x + (rnd() - .5f) * (30 + e.w * 6), e.y + e.h * 8 + 10}); } else if (canSeize(e)) { if (dist(q.x, q.y, e.x, e.y) > 150) order(q, {O_PATROL, e.x + (rnd() - .5f) * 160, e.y + e.h * 8 + 60}); } else order(q, {O_ATTACK, e.x, e.y, e.id}); q.slot = z; }
 void Sim::runPushes() { // once a second
   for (size_t i = 0; i < pushes.size(); i++) {
