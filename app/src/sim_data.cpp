@@ -56,7 +56,7 @@ const UInfo UNIT[UTYPES] = {
 // name, text, w, h, {cost}, hp, seconds to build, stores {basic, fuel, refined, explosive, smart}, tech, slots
 const RInfo ROLE[ROLES] = {{"Homes", "homes", "People and resources", 0, 0}, {"Market", "markets", "More resources", .15f, 0}, {"Workshops", "workshops", "More resources", .1f, 0}, {"Clinic", "clinics", "More people", 0, .04f}, {"Flats", "blocks of flats", "More people", 0, .03f}, {"Church", "churches", "A few more people", 0, .015f}, {"Offices", "offices", "A lot more resources", .2f, 0}, {"Park", "parks", "A few more people", 0, .015f}};
 const BInfo BUILD[BTYPES] = {
-  {"House", "Three close together make a town, which grows a little more rations than it eats. Ten make a city: more resources, but it eats more than it grows.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
+  {"House", "Three close together make a town, whose farms grow rations for trucks to fetch. Ten make a city: more resources, but it eats more than it grows.", 3, 3, {40}, 220, 12, {80}, T_NONE, 0},
   {"Depot", "Stores goods and supplies troops around it. Goes anywhere along a road, and other buildings go round it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
   {"Forward base", "A depot with guns of its own.", 2, 2, {90}, 1300, 22, {700, 200, 200, 200, 160}, T_WORKS, 0},
   {"Barracks", "Trains troops wherever you put it.", 4, 3, {80}, 700, 20, {240, 0, 60, 80, 40}, T_BARRACKS, 0},
@@ -91,7 +91,8 @@ const BInfo BUILD[BTYPES] = {
   {"Field hospital", "Trucks and helicopters bring the wounded here, and they join your people again.", 5, 4, {120}, 700, 20, {200}, T_NONE, 0},
   {"Radio station", "Hears enemy offensives and convoys from far away. Needs electricity.", 3, 3, {90, 0, 10}, 420, 18, {0}, T_POWER, 0},
   {"Power plant", "Burns fuel, or uranium later on, and makes electricity. Electric poles carry it. It cannot be stored.", 5, 4, {140, 0, 20}, 900, 30, {0, 300}, T_POWER, 0},
-  {"Taxing station", "Stands by a road of yours and takes a quarter of what other nations' trade convoys carry past.", 3, 2, {80}, 500, 14, {400, 300, 200, 200, 200}, T_NONE, 0}};
+  {"Taxing station", "Stands by a road of yours and takes a quarter of what other nations' trade convoys carry past.", 3, 2, {80}, 500, 14, {400, 300, 200, 200, 200}, T_NONE, 0},
+  {"Farm", "Grows rations for its town. Trucks fetch them, and an enemy can burn it down.", 3, 2, {}, 170, 18, {}, T_NONE, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},

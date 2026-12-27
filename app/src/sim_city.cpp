@@ -100,7 +100,7 @@ void Sim::keepEnds() { // each town remembers where its streets lead out, so the
 }
 void Sim::pave() { fell(); // the streets of every town, for whoever drives or walks through
   street.assign(world.N, 0); blocks.assign(world.N, 0); for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); for (int y = S.y0; y < S.y1; y++) for (int x = S.x0; x < S.x1; x++) if (S.way[(y - S.y0) * S.w + x - S.x0]) street[y * world.W + x] = 1; else if (S.city(x, y)) blocks[y * world.W + x] = 1; }
-  for (auto& q : b) if (!q.gone && q.built && q.type == YARD) for (int y = q.h; y < q.h + APRON; y++) for (int x = 0; x < q.w; x++) if (world.in(q.tx + x, q.ty + y)) street[(q.ty + y) * world.W + q.tx + x] = 1;
+  for (auto& q : b) if (!q.gone && q.built && q.type == YARD) for (int y = q.h; y < q.h + APRON; y++) for (int x = 0; x < q.w; x++) if (world.in(q.tx + x, q.ty + y)) street[(q.ty + y) * world.W + q.tx + x] = 1; furrows();
 }
 bool Sim::inCity(int i) { const int X = i % world.W, Y = i / world.W; for (auto& z : towns) if (z.level && dist(z.x / 16, z.y / 16, X, Y) < 160 && streetsOf(z.id).city(X, Y)) return true; return false; }
 // While a town is fought over its streets stay as they were when the first shot fell, whatever is knocked down in it: until the ruins are up again and it has been quiet for half a minute.
