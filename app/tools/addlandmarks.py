@@ -2,7 +2,7 @@
 import json, os, struct, subprocess, sys, zlib
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); D=R+'/data/'; T=R+'/build/lm'
 if '-k' not in sys.argv: subprocess.check_call(['node',R+'/tools/landmarks.js',T])
-MINE=('civ.pond','civ.theater.','civ.museum.','civ.gallery.','civ.oak.','civ.tower.','civ.towerb.','civ.stadium.','civ.terminal.','civ.garden'); lines=[l for l in open(D+'art.txt').read().splitlines() if not l.startswith(MINE)]
+MINE=('civ.pond','civ.barn.','civ.crop.','civ.hedge.','civ.theater.','civ.museum.','civ.gallery.','civ.oak.','civ.tower.','civ.towerb.','civ.stadium.','civ.terminal.','civ.garden'); lines=[l for l in open(D+'art.txt').read().splitlines() if not l.startswith(MINE)]
 raw=open(D+'art.z','rb').read(); r=zlib.decompress(raw[8:]); W,H,C,N=struct.unpack('<4i',r[:16]); cols=bytearray(r[16:16+C*N*4]); ix=r[16+C*N*4:]
 L=json.load(open(T+'.json')); px=open(T+'.raw','rb').read(); one=sum(w*h*4 for _,w,h,_,_ in L); table={bytes(cols[i*N*4:(i+1)*N*4]):i for i in range(C)}; P=[]; o=0
 for n,w,h,ox,oy in L:
