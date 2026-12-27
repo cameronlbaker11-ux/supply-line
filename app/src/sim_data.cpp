@@ -92,7 +92,7 @@ const BInfo BUILD[BTYPES] = {
   {"Radio station", "Hears enemy offensives and convoys from far away. Needs electricity.", 3, 3, {90, 0, 10}, 420, 18, {0}, T_POWER, 0},
   {"Power plant", "Burns fuel, or uranium later on, and makes electricity. Electric poles carry it. It cannot be stored.", 5, 4, {140, 0, 20}, 900, 30, {0, 300}, T_POWER, 0},
   {"Taxing station", "Stands by a road of yours and takes a quarter of what other nations' trade convoys carry past.", 3, 2, {80}, 500, 14, {400, 300, 200, 200, 200}, T_NONE, 0},
-  {"Farm", "Grows rations for its town. Trucks fetch them, and an enemy can burn it down.", 3, 2, {}, 170, 18, {}, T_NONE, 0}};
+  {"Farm", "Grows rations for a town close by. Trucks fetch them, and an enemy can burn it down.", 3, 2, {45}, 170, 18, {}, T_NONE, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
