@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
@@ -19,9 +20,9 @@ struct World {
   bool atSea(int i) const { return ground[i] == SEA && deep[i] >= 2; } int seaWater = 0; int at(float x, float y) const { return std::clamp(int(std::floor(y / T)), 0, H - 1) * W + std::clamp(int(std::floor(x / T)), 0, W - 1); }
   float cx(int i) const { return (i % W) * T + T / 2; }
   float cy(int i) const { return (i / W) * T + T / 2; }
-  bool load(const std::string& path); std::vector<Site> laid; u32 mixed = 0; void mix(u32 seed); void veins(u32 seed); /* uranium: two fields for each nation, seen only by those who know how to look */ // laid: the fields as the map has them; mix: where they lie in this war
+  bool load(const std::string& path); int which = 0, edition = 0; bool force = false; /* which map this is; edition counts every change of land; force: tests on the second map */ std::string dir; bool choose(int map); mutable std::shared_mutex lock; /* held by whoever paints the ground beside the game, so the land does not change under them */ std::vector<Site> laid; u32 mixed = 0; void mix(u32 seed); void veins(u32 seed); /* uranium: two fields for each nation, seen only by those who know how to look */ // laid: the fields as the map has them; mix: where they lie in this war
 };
-constexpr u32 MIXED = 1u << 30; /* in the seed of a war whose fields were moved about; older saves lack it and keep the map's own */ extern World world;
+constexpr u32 MIXED = 1u << 30; /* in the seed of a war whose fields were moved about; older saves lack it and keep the map's own */ constexpr u32 SECOND = 1u << 29; /* also in the seed: a war on the second map, the Inner Sea */ extern World world;
 const char* nationName(int n);
 struct BiomeInfo { const char *name, *good, *bad; float foot, car, sight, cover, eat; }; // speed off the road, sight, damage taken by troops, supplies used
 extern const BiomeInfo BIOME[BIOMES];

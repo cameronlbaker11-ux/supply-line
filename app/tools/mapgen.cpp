@@ -1,8 +1,9 @@
-// mapgen in.rgb out.map preview.rgb : traces the picture into tiles, then makes ten nations of equal worth.
+// mapgen in.rgb out.map preview.rgb [salt] : traces the picture into tiles, then makes ten nations of equal worth.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <queue>
 #include <vector>
@@ -11,13 +12,13 @@ enum { PLAIN, FOREST, MOUNT, SNOW, WATER, FORD, SEA };           // the ground
 enum { MEADOW, DESERT, JUNGLE, MARSH, HILLS, COLD };                // the kind of country
 enum { OIL = 1, ORE, NITRE, RARE, TOWN };                         // what lies on it
 const int W = 1640, H = 1048, N = W * H, NAT = 10, ICE = 11;
-static uint32_t mix(int x, int y, int s) { uint32_t n = uint32_t(x) * 374761393u ^ uint32_t(y) * 668265263u ^ uint32_t(s) * 1274126177u; n = (n ^ n >> 13) * 1274126177u; return n ^ n >> 16; }
+static int SALT = 0; /* another map, other hills and rains */ static uint32_t mix(int x, int y, int s) { s += SALT; uint32_t n = uint32_t(x) * 374761393u ^ uint32_t(y) * 668265263u ^ uint32_t(s) * 1274126177u; n = (n ^ n >> 13) * 1274126177u; return n ^ n >> 16; }
 static float rnd(int x, int y, int s) { return mix(x, y, s) / 4294967296.f; }
 static float smooth(float x, float y, int s) { int a = floor(x), b = floor(y); float u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (rnd(a, b, s) * (1 - u) + rnd(a + 1, b, s) * u) * (1 - v) + (rnd(a, b + 1, s) * (1 - u) + rnd(a + 1, b + 1, s) * u) * v; }
 static float fbm(float x, float y, int s) { return smooth(x, y, s) * .5f + smooth(x * 2, y * 2, s + 1) * .3f + smooth(x * 4, y * 4, s + 2) * .2f; }
 struct Site { int k, x, y, n; };
 int main(int c, char** v) {
-  if (c < 4) return 1; int pw, ph; FILE* f = fopen(v[1], "rb"); if (!f || fscanf(f, "%d %d", &pw, &ph) != 2) return 1; fgetc(f); vector<u8> p(pw * ph * 3); if (fread(p.data(), 1, p.size(), f) != p.size()) return 1; fclose(f);
+  if (c < 4) return 1; if (c > 4) SALT = atoi(v[4]) * 5000; int pw, ph; FILE* f = fopen(v[1], "rb"); if (!f || fscanf(f, "%d %d", &pw, &ph) != 2) return 1; fgetc(f); vector<u8> p(pw * ph * 3); if (fread(p.data(), 1, p.size(), f) != p.size()) return 1; fclose(f);
   auto px = [&](int x, int y, int k) { return (int)p[(clamp(y, 0, ph - 1) * pw + clamp(x, 0, pw - 1)) * 3 + k]; };
   // 1. what each pixel is: 0 water, 1 land, 2 ice, 3 ink and lines
   const int mh = 1278; vector<u8> q(pw * mh), riv(pw * mh, 0);
@@ -31,7 +32,7 @@ int main(int c, char** v) {
   // more islands than the picture has: big ones in the emptiest waters, small ones anywhere, never closing a channel
   { auto isl = [&](float cx, float cy, float rx, float ry, int s) { vector<int> d(N, 99); queue<int> Q; for (int i = 0; i < N; i++) if (land[i]) { d[i] = 0; Q.push(i); } while (!Q.empty()) { int i = Q.front(); Q.pop(); if (d[i] >= 12) continue; int x = i % W, y = i / W; for (auto [a, b] : {pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { int X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; int z = Y * W + X; if (d[z] > d[i] + 1) { d[z] = d[i] + 1; Q.push(z); } } }
       int n = 0; for (int y = max(8, int(cy - ry * 2)); y < min(H - 8, int(cy + ry * 2)); y++) for (int x = max(8, int(cx - rx * 2)); x < min(W - 8, int(cx + rx * 2)); x++) { float q = hypotf((x - cx) / rx, (y - cy) / ry), k = max(rx, ry); if (q + (fbm(x / k * 2.1f, y / k * 2.1f, s) - .5f) * 2.3f + (fbm(x / 8.f, y / 8.f, s + 9) - .5f) * .35f < .82f && d[y * W + x] > 10) { land[y * W + x] = 1; n++; } } return n; };
-    static const float big[][4] = {{150, 165, 62, 46}, {120, 610, 48, 66}, {225, 880, 66, 48}, {1545, 215, 40, 62}, {1540, 985, 62, 36}, {1210, 215, 50, 42}, {1190, 975, 52, 34}, {640, 150, 26, 42}, {70, 380, 30, 40}, {330, 1000, 44, 24}}; int k = 0, big_n = 0, small_n = 0; for (auto& b : big) big_n += isl(b[0], b[1], b[2], b[3], 300 + 17 * k++) > 900;
+    static const float big[][4] = {{150, 165, 62, 46}, {120, 610, 48, 66}, {225, 880, 66, 48}, {1545, 215, 40, 62}, {1540, 985, 62, 36}, {1210, 215, 50, 42}, {1190, 975, 52, 34}, {640, 150, 26, 42}, {70, 380, 30, 40}, {330, 1000, 44, 24}}; int k = 0, big_n = 0, small_n = 0; if (!SALT) for (auto& b : big) big_n += isl(b[0], b[1], b[2], b[3], 300 + 17 * k++) > 900;
     for (int tr = 0; tr < 400 && small_n < 34; tr++) { float x = 20 + rnd(tr, 1, 611) * (W - 40), y = 20 + rnd(tr, 2, 611) * (H - 40), r = 9 + rnd(tr, 3, 611) * 15; bool free = true; for (int b = -30; b <= 30 && free; b += 5) for (int a = -30; a <= 30; a += 5) { int X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < W && Y < H && land[Y * W + X]) { free = false; break; } } if (free) small_n += isl(x, y, r, r * (.6f + rnd(tr, 4, 611) * .8f), 900 + tr) > 80; }
     printf("new islands: %d large, %d small\n", big_n, small_n); }
   auto comps = [&](function<bool(int)> in, vector<int>& id) { id.assign(N, -1); vector<int> size, st; for (int i = 0; i < N; i++) if (id[i] < 0 && in(i)) { int k = size.size(), m = 0; st = {i}; id[i] = k; while (!st.empty()) { int j = st.back(); st.pop_back(); m++; int x = j % W, y = j / W; for (auto [a, b] : {pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { int X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; int z = Y * W + X; if (id[z] < 0 && in(z)) { id[z] = k; st.push_back(z); } } } size.push_back(m); } return size; };
