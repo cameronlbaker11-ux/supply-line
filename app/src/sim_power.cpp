@@ -32,7 +32,7 @@ void Sim::flow() { // once a second
 }
 // ---- the ages come by themselves; research only brings them sooner ----
 void Sim::ages() {
-  static const float WAIT[3] = {1500, 1800, 2400}; static const char* NOW[3] = {"The late war has come: 1944", "The Cold War has begun: 1970", "The modern age has come"}; if (age >= 3 || quiet()) return; if (nextAge <= 0) nextAge = max(setup + WAIT[0], t + 600); /* a war from before this gets ten minutes */ if (t < nextAge) return;
+  static const float WAIT[3] = {1500, 1800, 2400}; static const char* NOW[3] = {"The late war has come: 1944", "The Cold War has begun: 1970", "The modern age has come"}; if (age >= 3 || quiet() || scene.kind) return; if (nextAge <= 0) nextAge = max(setup + WAIT[0], t + 600); /* a war from before this gets ten minutes */ if (t < nextAge) return;
   age++; nextAge = t + (age < 3 ? WAIT[age] : 0); for (int k = 1; k <= NATIONS; k++) { Team& A = teams[k]; if (A.out || A.stage >= age) continue; A.stage = age; A.tech[T_ERA2 + age - 1] = true; say(k, string(NOW[age - 1]) + ". Weapons hit harder and cost more", 0, 0, "good"); }
 }
 // ---- uranium ----
