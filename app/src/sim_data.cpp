@@ -2,7 +2,7 @@
 #include "sim.hpp"
 #include "steady.hpp"
 Sim sim;
-const char* MATNAME[MATS] = {"Resources", "Fuel", "Refined", "Explosive", "Smart", "Crude oil", "Ore", "Nitre", "Rare earth"};
+const char* MATNAME[MATS] = {"Resources", "Fuel", "Refined", "Explosive", "Smart", "Crude oil", "Ore", "Nitre", "Rare earth", "Uranium"};
 //                                name          range every  dmg splash man  car  ship wall air  eats  ate
 const WInfo WEAPON[WTYPES] = {
   {"None", 0, 1, 0, 0, 0, 0, 0, 0, 0, NOMAT, 0},
@@ -60,10 +60,10 @@ const BInfo BUILD[BTYPES] = {
   {"Depot", "Stores goods and supplies troops around it. Goes anywhere along a road, and other buildings go round it.", 2, 2, {50}, 700, 14, {500, 160, 160, 160, 120}, T_NONE, 0},
   {"Forward base", "A depot with guns of its own.", 2, 2, {90}, 1300, 22, {700, 200, 200, 200, 160}, T_WORKS, 0},
   {"Barracks", "Trains troops wherever you put it.", 4, 3, {80}, 700, 20, {240, 0, 60, 80, 40}, T_BARRACKS, 0},
-  {"Factory", "Makes vehicles and guns, or turns ore, nitre and rare earth into finished goods.", 5, 3, {130}, 800, 28, {400, 120, 200, 200, 160}, T_NONE, 0},
+  {"Factory", "Makes vehicles and guns, or turns ore, nitre and rare earth into finished goods. Half again as fast with electricity.", 5, 3, {130}, 800, 28, {400, 120, 200, 200, 160}, T_NONE, 0},
   {"Refinery", "Turns crude oil into fuel.", 4, 3, {110}, 600, 24, {0, 400}, T_NONE, 0},
   {"Oil well", "Must stand on an oil field.", 3, 3, {60}, 420, 18, {}, T_NONE, 0},
-  {"Mine", "Must stand on a field of ore, nitre or rare earth.", 5, 4, {120}, 700, 32, {}, T_REFINED, 0},
+  {"Mine", "Must stand on a field of ore, nitre, rare earth or uranium.", 5, 4, {120}, 700, 32, {}, T_REFINED, 0},
   {"Fuel silo", "Stores a great deal of fuel. Blows up badly.", 3, 3, {90, 0, 20}, 380, 20, {0, 2000}, T_LOGI, 0},
   {"Train depot", "Where trains load and unload.", 6, 3, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0},
   {"Logistics hub", "Train depot, airfield, great store and defences in one.", 15, 9, {420, 0, 80}, 2800, 60, {3000, 1000, 1000, 1000, 800}, T_LOGI, 4},
@@ -71,15 +71,15 @@ const BInfo BUILD[BTYPES] = {
   {"Airfield", "Four planes.", 12, 4, {130}, 900, 24, {300, 260, 120, 240, 80}, T_AIR, 4},
   {"Airbase", "Eight planes, and two can take off at once.", 14, 7, {260, 0, 60}, 1600, 40, {500, 600, 260, 500, 160}, T_AIRBASE, 8},
   {"Helipad", "Two air gunships.", 4, 4, {70, 0, 10}, 420, 14, {80, 160, 60, 60, 40}, T_HELI, 2},
-  {"Drone hub", "Builds and launches short and long range drones.", 5, 4, {180, 0, 40, 0, 60}, 700, 34, {200, 160, 80, 200, 200}, T_DRONE, 0},
+  {"Drone hub", "Builds and launches short and long range drones. Building them takes electricity.", 5, 4, {180, 0, 40, 0, 60}, 700, 34, {200, 160, 80, 200, 200}, T_DRONE, 0},
   {"Harbour", "Two ships at a time can load here. By the sea or a river.", 5, 4, {110}, 1200, 24, {600, 300, 240, 240, 160}, T_SEA, 2},
   {"Port", "Six ships at a time can load here. By the sea or a river.", 9, 5, {320, 0, 60}, 2600, 50, {2000, 900, 800, 800, 500}, T_PORT, 6},
   {"Anti-air gun", "Shoots at planes.", 2, 2, {70}, 420, 14, {60}, T_AA, 0},
-  {"SAM site", "Shoots down missiles and planes. Too many at once get past.", 4, 4, {140, 0, 40, 0, 50}, 520, 34, {60, 0, 0, 0, 120}, T_SAM, 0},
+  {"SAM site", "Shoots down missiles and planes. Too many at once get past. Reloads with electricity.", 4, 4, {140, 0, 40, 0, 50}, 520, 34, {60}, T_SAM, 0},
   {"Heavy cannon", "Hits hard at very long range.", 5, 5, {220, 0, 120, 40}, 1400, 45, {0, 0, 0, 200}, T_HEAVY, 0},
   {"Coastal cannon", "A heavy cannon in armour, for sinking ships.", 5, 4, {180, 0, 100, 40}, 1700, 40, {0, 0, 0, 200}, T_HEAVY, 0},
-  {"Missile battery", "Fires a barrage of missiles over an area.", 5, 4, {180, 0, 60, 60, 80}, 700, 48, {0, 0, 0, 200, 160}, T_ROCKETS, 0},
-  {"Missile silo", "One huge missile, almost anywhere.", 5, 4, {400, 60, 160, 160, 200}, 1400, 80, {0, 0, 0, 300, 300}, T_SILO, 0},
+  {"Missile battery", "Fires a barrage of missiles over an area. Needs explosive and electricity.", 5, 4, {180, 0, 60, 60, 80}, 700, 48, {0, 0, 0, 200}, T_ROCKETS, 0},
+  {"Missile silo", "One huge missile, almost anywhere. Needs explosive and electricity.", 5, 4, {400, 60, 160, 160, 200}, 1400, 80, {0, 0, 0, 300}, T_SILO, 0},
   {"Emplacement", "Sandbags and a machine gun.", 2, 2, {40}, 320, 6, {}, T_WORKS, 0},
   {"Beach bunker", "Concrete, with a cannon and machine guns that cover the shore.", 3, 2, {100, 0, 30}, 1500, 24, {80}, T_WORKS, 0},
   {"Vehicle blockers", "Steel and concrete that stop vehicles, not men.", 1, 1, {4}, 260, 1.5f, {}, T_WORKS, 0},
@@ -89,7 +89,8 @@ const BInfo BUILD[BTYPES] = {
   {"Parking lot", "Convoys and other vehicles fill up here. Fuel trucks keep it stocked.", 6, 5, {60}, 500, 14, {0, 300}, T_NONE, 0},
   {"Upright train depot", "A train depot for track that runs up and down.", 4, 6, {100}, 1000, 22, {1000, 400, 400, 400, 300}, T_RAIL, 0},
   {"Field hospital", "Trucks and helicopters bring the wounded here, and they join your people again.", 5, 4, {120}, 700, 20, {200}, T_NONE, 0},
-  {"Radio station", "Hears enemy offensives and convoys from far away.", 3, 3, {90, 0, 10}, 420, 18, {0}, T_NONE, 0}};
+  {"Radio station", "Hears enemy offensives and convoys from far away. Needs electricity.", 3, 3, {90, 0, 10}, 420, 18, {0}, T_POWER, 0},
+  {"Power plant", "Burns fuel, or uranium later on, and makes electricity. Electric poles carry it. It cannot be stored.", 5, 4, {140, 0, 20}, 900, 30, {0, 300}, T_POWER, 0}};
 // name, text, row, column, cost, needs
 const TInfo TECH[TECHS] = {
   {"", "", 0, 0, 0, {}},
@@ -99,5 +100,6 @@ const TInfo TECH[TECHS] = {
   {"Anti-air", "Anti-air guns and trucks", 3, 0, 50, {}}, {"Heavy guns", "Heavy and coastal cannon", 2, 3, 170, {T_ARTY, T_EXPLO}}, {"Missiles", "Missile batteries and missile cruisers", 3, 2, 260, {T_SAM, T_EXPLO}}, {"Silos", "Missile silos", 3, 3, 420, {T_ROCKETS, T_HEAVY}}, {"SAM sites", "Shoot down missiles and planes", 3, 1, 150, {T_AA, T_SMART}},
   {"Flight", "Airfields, fighters, cargo planes and scouts", 4, 0, 80, {}}, {"Bombers", "Bombers", 4, 1, 120, {T_AIR, T_EXPLO}}, {"Airbases", "Eight planes in one place", 4, 2, 190, {T_BOMBER}}, {"Helicopters", "Helicopters and helipads", 4, 3, 210, {T_ERA2, T_BOMBER}}, {"Drones", "Drone hub", 4, 4, 320, {T_ERA3, T_SMART}},
   {"Seafaring", "Harbours, cargo ships, transports and gunboats", 5, 0, 60, {}}, {"Ports", "Six ships at once", 5, 1, 140, {T_SEA}}, {"Destroyers", "Destroyers", 5, 2, 130, {T_SEA, T_REFINED}}, {"Submarines", "Submarines", 5, 3, 160, {T_DESTROYER}}, {"Battleships", "Battleships", 5, 4, 300, {T_SUB}}, {"Carriers", "Aircraft carriers", 5, 5, 360, {T_BATTLE, T_AIRBASE}},
-  {"Refining", "Mines, and refined goods from ore", 0, 2, 70, {}}, {"Explosives", "Explosive from nitre", 0, 3, 90, {T_REFINED}}, {"Electronics", "Smart goods from rare earth", 0, 4, 140, {T_EXPLO}},
-  {"Late war", "Weapons hit 30% harder and cost 40% more: 1944", 6, 0, 260, {T_REFINED}}, {"Cold War", "Weapons hit 30% harder and cost 40% more: 1970", 6, 1, 520, {T_ERA2}}, {"Modern", "Weapons hit 30% harder and cost 40% more: today", 6, 2, 900, {T_ERA3}}};
+  {"Refining", "Mines, and refined goods from ore", 0, 2, 70, {}}, {"Explosives", "Explosive from nitre", 0, 3, 90, {T_REFINED}}, {"Electronics", "Smart goods from rare earth", 0, 4, 140, {T_EXPLO, T_POWER}},
+  {"Late war", "Weapons hit 30% harder and cost 40% more: 1944", 6, 0, 260, {T_REFINED}}, {"Cold War", "Weapons hit 30% harder and cost 40% more: 1970", 6, 1, 520, {T_ERA2}}, {"Modern", "Weapons hit 30% harder and cost 40% more: today", 6, 2, 900, {T_ERA3}},
+  {"Electricity", "Power plants, electric poles, gas lines and radio stations", 0, 3, 90, {T_REFINED}}, {"Uranium", "Uranium mines, and uranium as fuel for power plants and big warships", 6, 3, 1700, {T_ERA4, T_POWER}}, {"Nuclear weapons", "Nuclear missiles for silos and submarines, and nuclear bombs", 6, 4, 2600, {T_URANIUM, T_SILO}}};

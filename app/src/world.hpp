@@ -9,7 +9,7 @@
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 enum Ground : u8 { PLAIN, FOREST, MOUNT, SNOW, WATER, FORD, SEA };
 enum Biome : u8 { MEADOW, DESERT, JUNGLE, MARSH, HILLS, COLD, BIOMES };
-enum Lies { OIL = 1, ORE, NITRE, RARE, OLDTOWN };
+enum Lies { OIL = 1, ORE, NITRE, RARE, OLDTOWN, URANIUM };
 constexpr int T = 16, NATIONS = 10, NOBODY = 0; // nations are 1 to 10; 0 is nobody, 11 the ice
 struct Site { int kind, x, y, nation; int w() const { return kind == OIL ? 3 : 5; } int h() const { return kind == OIL ? 3 : 4; } }; // the ground a well or a mine takes
 inline float hash3(int x, int y, int s) { u32 h = u32(x) * 374761393u ^ u32(y) * 668265263u ^ u32(s) * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return float(h ^ (h >> 16)) / 4294967296.f; }
@@ -19,7 +19,7 @@ struct World {
   bool atSea(int i) const { return ground[i] == SEA && deep[i] >= 2; } int seaWater = 0; int at(float x, float y) const { return std::clamp(int(std::floor(y / T)), 0, H - 1) * W + std::clamp(int(std::floor(x / T)), 0, W - 1); }
   float cx(int i) const { return (i % W) * T + T / 2; }
   float cy(int i) const { return (i / W) * T + T / 2; }
-  bool load(const std::string& path); std::vector<Site> laid; u32 mixed = 0; void mix(u32 seed); // laid: the fields as the map has them; mix: where they lie in this war
+  bool load(const std::string& path); std::vector<Site> laid; u32 mixed = 0; void mix(u32 seed); void veins(u32 seed); /* uranium: two fields for each nation, seen only by those who know how to look */ // laid: the fields as the map has them; mix: where they lie in this war
 };
 constexpr u32 MIXED = 1u << 30; /* in the seed of a war whose fields were moved about; older saves lack it and keep the map's own */ extern World world;
 const char* nationName(int n);
