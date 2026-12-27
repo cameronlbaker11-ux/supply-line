@@ -91,10 +91,18 @@ void Sim::keepEnds() { // each town remembers where its streets lead out, so the
   std::vector<Ends> E; for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); if (S.near.empty()) continue; Ends e = S.ends; e.town = z.id; E.push_back(e); } ends.swap(E);
 }
 void Sim::pave() { fell(); // the streets of every town, for whoever drives or walks through
-  street.assign(world.N, 0); for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); for (int y = S.y0; y < S.y1; y++) for (int x = S.x0; x < S.x1; x++) if (S.way[(y - S.y0) * S.w + x - S.x0]) street[y * world.W + x] = 1; }
+  street.assign(world.N, 0); blocks.assign(world.N, 0); for (auto& z : towns) if (z.level) { const Streets& S = streetsOf(z.id); for (int y = S.y0; y < S.y1; y++) for (int x = S.x0; x < S.x1; x++) if (S.way[(y - S.y0) * S.w + x - S.x0]) street[y * world.W + x] = 1; else if (S.city(x, y)) blocks[y * world.W + x] = 1; }
   for (auto& q : b) if (!q.gone && q.built && q.type == YARD) for (int y = q.h; y < q.h + APRON; y++) for (int x = 0; x < q.w; x++) if (world.in(q.tx + x, q.ty + y)) street[(q.ty + y) * world.W + q.tx + x] = 1;
 }
+bool Sim::inCity(int i) { const int X = i % world.W, Y = i / world.W; for (auto& z : towns) if (z.level && dist(z.x / 16, z.y / 16, X, Y) < 160 && streetsOf(z.id).city(X, Y)) return true; return false; }
+// While a town is fought over its streets stay as they were when the first shot fell, whatever is knocked down in it: until the ruins are up again and it has been quiet for half a minute.
+void Sim::holdTown(int id) { if (!id) return; Town* z = town(id); if (!z || !z->level) return; auto k = held.find(id); if (k == held.end()) { const Streets& S = streetsOf(id); if (S.near.empty()) return; Held h; h.s = S; for (auto& q : b) if (!q.gone && q.type == HOUSE && q.town == id && (q.built || ruin(q))) h.houses.push_back(q.id); k = held.emplace(id, std::move(h)).first; } k->second.till = t + 30; }
+void Sim::holdAt(int i) { const int X = i % world.W, Y = i / world.W; for (auto& z : towns) if (z.level && dist(z.x / 16, z.y / 16, X, Y) < 160) { const Streets& S = streetsOf(z.id); if (X >= S.x0 && Y >= S.y0 && X < S.x1 && Y < S.y1) holdTown(z.id); } }
+void Sim::calm() { // once a second
+  for (auto k = held.begin(); k != held.end();) { Town* z = town(k->first); bool go = !z || !z->level; if (!go) { bool raw = false; for (auto& q : b) if (!q.gone && q.type == HOUSE && q.town == k->first) { if (ruin(q)) raw = true; else if (q.built && std::find(k->second.houses.begin(), k->second.houses.end(), q.id) == k->second.houses.end()) go = true; /* it has grown */ } go |= !raw && t > k->second.till; } if (go) { k = held.erase(k); bldMoved = true; } else ++k; }
+}
 const Streets& Sim::streetsOf(int id) { // worked out again only when something about the town has changed
+  if (auto k = held.find(id); k != held.end()) return k->second.s;
   static std::unordered_map<int, std::pair<u32, Streets>> kept; static const Streets none; std::vector<const Bld*> H; int x0 = 1 << 20, y0 = x0, x1 = 0, y1 = 0; u32 sig = endSign(id); for (auto& q : b) if (!q.gone && q.type == HOUSE && q.town == id && q.team && (q.built || ruin(q))) { H.push_back(&q); x0 = min(x0, int(q.tx)); y0 = min(y0, int(q.ty)); x1 = max(x1, q.tx + 3); y1 = max(y1, q.ty + 3); sig = sig * 31 + q.id + hallOf(q) * 7; } if (H.empty()) return none;
   for (int y = max(1, y0 - 7); y < min(world.H - 1, y1 + 7); y++) for (int x = max(1, x0 - 7); x < min(world.W - 1, x1 + 7); x++) sig = (sig * 31 + at[y * world.W + x]) * 5 + road[y * world.W + x]; if (kept.size() > 600) kept.clear(); auto& k = kept[id]; if (k.first != sig || k.second.near.empty()) { k = {sig, layStreets(H, endsOf(id))}; laneTo(k.second, id); } return k.second;
 }

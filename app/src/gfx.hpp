@@ -12,7 +12,7 @@ namespace gfx {
 bool init(void* device, const std::string& data); // device: id<MTLDevice>
 const Pic& pic(std::string_view name);             // looked up once by the caller and kept
 int picId(const std::string& name); const Pic& pic(int id);
-extern int W, H; extern float ui; extern Camera cam; // size in screen pixels; ui: screen pixels to a pixel of the panels
+extern float joltX, joltY; /* how far the view is shaken this frame: the ground goes with it */ extern int W, H; extern float ui; extern Camera cam; // size in screen pixels; ui: screen pixels to a pixel of the panels
 void begin(int w, int h); void end(void* commandBuffer, void* passDescriptor);
 // on the map
 float sx(float x); float sy(float y); bool seen(float x, float y, float r); void toWorld(float px, float py, float& x, float& y);
