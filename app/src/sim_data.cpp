@@ -45,7 +45,7 @@ const UInfo UNIT[UTYPES] = {
   {"Bomber", "Bombs a building, a place or troops, and goes after groups of enemy squads near its field. Uses more supplies than a fighter and explosive too, but hits far harder.", FLY, {90, 15, 40}, 6, 40, 170, 1, 92, 12, {BOMB}, 0, 0, T_BOMBER, .03f, 1.15f},
   {"Cargo plane", "Flies goods between airfields. Drops supply caches in the field, or squads and a light tank by parachute.", FLY, {70, 10, 20}, 4, 32, 130, 1, 100, 11, {}, 180, 3, T_AIR, .02f, 1.3f},
   {"Scout plane", "Flies very far to see what the enemy has. One light gun.", FLY, {45, 8, 10}, 2, 20, 50, 1, 140, 22, {RIFLE}, 0, 0, T_AIR, .004f, 2.2f},
-  {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad or two of commandos.", FLY, {80, 15, 20}, 4, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
+  {"Air gunship", "A light attack helicopter: fast, and lands anywhere. One rifle squad, or two of commandos or officers.", FLY, {80, 15, 20}, 4, 34, 110, 1, 125, 12, {MG}, 0, 2, T_HELI, .02f, 3},
   {"Short drone", "Flies to a place, then tracks and strikes the biggest unit there.", FLY, {25, 5, 0, 15, 12}, 0, 14, 30, 1, 74, 16, {}, 0, 0, T_DRONE, 0, 2.4f},
   {"Long drone", "The same over a very long way.", FLY, {45, 15, 10, 30, 25}, 0, 26, 50, 1, 86, 16, {}, 0, 0, T_DRONE, 0, 1.6f},
   {"Demolition team", "Blows up buildings, roads and track with charges. Click what should go.", FOOT, {70, 0, 0, 25}, 3, 28, 95, 3, 27, 8, {RIFLE}, 0, 0, T_EXPLO, 0, 9},
