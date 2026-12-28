@@ -139,3 +139,4 @@ template <class F> void railEnds(const Bld& q, F f) { const int r = railLine(q);
 template <class F> void Sim::near(float x, float y, float r, F f) { const int C = 128, nx = world.W * T / C + 1, ny = world.H * T / C + 1; int a0 = std::max(0, int((x - r) / C)), a1 = std::min(nx - 1, int((x + r) / C)), b0 = std::max(0, int((y - r) / C)), b1 = std::min(ny - 1, int((y + r) / C)); for (int b = b0; b <= b1; b++) for (int a = a0; a <= a1; a++) for (int i : cell[b * nx + a]) { Unit& q = u[i]; if (q.gone || q.in) continue; float dx = q.x - x, dy = q.y - y, d = dx * dx + dy * dy; if (d <= r * r) f(q, std::sqrt(d)); } }
 inline float dist(float a, float b, float c, float d) { return std::sqrt((a - c) * (a - c) + (b - d) * (b - d)); }
 extern Sim sim;
+std::vector<Goods> demand(const Sim& S, const std::vector<Bld*>& L); // for each of these stores: what the buildings it serves hold when full
