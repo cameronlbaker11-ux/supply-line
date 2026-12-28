@@ -24,6 +24,7 @@ struct UInfo { const char* name; const char* text; Move move; Cost cost; short p
 extern const UInfo UNIT[UTYPES];
 inline bool isShip(int t) { return afloat(UNIT[t].move); } inline bool isAir(int t) { return UNIT[t].move == FLY; } inline bool isFoot(int t) { return UNIT[t].move == FOOT; } inline bool isCar(int t) { return UNIT[t].move == WHEEL || UNIT[t].move == TRACK; }
 inline bool warship(int t) { return t == GUNBOAT || t == DESTROYER || t == SUB || t == BATTLE || t == FLATTOP || t == CRUISER; }
+const float CRAFT_FUEL = 150, CRAFT_REACH = 240; // a landing craft: fuel for others beside its 400 resources, and how far its stores reach
 inline bool fighter_(int t) { return t == RIFLES || t == COMMANDO || t == HEAVY || t == GUN || t == LTANK || t == TANK || t == FLAKCAR || t == SAPPER || t == BUILDER || t == CARRIER || (t >= DEMO && t <= COMMANDER); } // may be put in a regiment
 // ---- buildings ----
 enum BT : u8 { HOUSE, DEPOT, FORT, BARRACKS, FACTORY, REFINERY, WELL, MINE, FUELSILO, STATION, HUB, STRIP, AIRFIELD, AIRBASE, HELIPAD, DRONEHUB, HARBOUR, PORT, AAGUN, SAM, BIGGUNS, COASTGUN, MISSILES, SILO, NEST, BUNKER, BLOCKER, MASSDEPOT, CACHE, YARD, PARKING, STATIONV, HOSPITAL, RADIO, PLANT, TOLL, FARM, BTYPES }; // STATIONV: the train depot turned upright, its track running up and down
